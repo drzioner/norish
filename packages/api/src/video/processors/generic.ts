@@ -58,7 +58,8 @@ export class GenericVideoProcessor extends BaseVideoProcessor {
         metadata,
         recipeId,
         url,
-        householdCategories
+        householdCategories,
+        videoPath
       );
 
       const savedVideo = videoPath

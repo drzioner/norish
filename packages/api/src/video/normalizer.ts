@@ -14,6 +14,7 @@ import { videoLogger } from "@norish/shared-server/logger";
 import { downloadImage } from "@norish/shared-server/media/storage";
 
 import type { VideoMetadata } from "./types";
+import { readVisualContent } from "./visual-reading";
 
 /**
  * Extract recipe from video transcript using AI.
@@ -23,6 +24,9 @@ import type { VideoMetadata } from "./types";
  * @param transcript - The video transcript text.
  * @param metadata - Video metadata (title, description, duration, etc.).
  * @param url - Source URL of the video.
+ * @param householdCategories - The household's category names.
+ * @param videoPath - The downloaded video file. When given and the visual reading is
+ *   on (VIDEO_VISUAL_INTERVAL_SECONDS), the frames are read too.
  * @returns The extracted recipe; throws on AI failure or when the video holds no recipe.
  */
 export async function extractRecipeFromVideo(
@@ -30,9 +34,19 @@ export async function extractRecipeFromVideo(
   metadata: VideoMetadata,
   recipeId: string,
   url: string,
-  householdCategories: readonly string[]
+  householdCategories: readonly string[],
+  videoPath?: string | null
 ): Promise<FullRecipeInsertDTO> {
   videoLogger.info({ url, title: metadata.title }, "Starting AI video recipe extraction");
+
+  const visualContent = videoPath
+    ? await readVisualContent(
+        videoPath,
+        metadata.duration,
+        metadata.title,
+        process.env.VIDEO_VISUAL_INTERVAL_SECONDS
+      )
+    : null;
 
   const jsonLd = await generateStructured({
     prompt: "recipe-extraction",
@@ -43,6 +57,7 @@ export async function extractRecipeFromVideo(
       description: metadata.description,
       duration: metadata.duration,
       uploader: metadata.uploader,
+      visualContent,
       categories: householdCategories,
     }),
   });

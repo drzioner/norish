@@ -16,6 +16,7 @@ import type { PromptsConfig, PromptValues } from "@norish/config/zod/server-conf
 export const PROMPT_CONFIG_FIELDS = [
   "recipeExtraction",
   "imageExtraction",
+  "videoVisualReading",
   "unitConversion",
   "nutritionEstimation",
   "autoTagging",

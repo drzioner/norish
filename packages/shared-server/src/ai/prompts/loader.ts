@@ -16,6 +16,7 @@ const PROMPTS_DIR = resolveExistingWorkspacePath(
 const PROMPT_FIELDS = {
   "recipe-extraction": "recipeExtraction",
   "image-extraction": "imageExtraction",
+  "video-visual-reading": "videoVisualReading",
   "unit-conversion": "unitConversion",
   "nutrition-estimation": "nutritionEstimation",
   "auto-tagging": "autoTagging",
@@ -47,6 +48,7 @@ export function loadDefaultPrompts(): PromptValues {
   return {
     recipeExtraction: readDefaultPrompt("recipe-extraction"),
     imageExtraction: readDefaultPrompt("image-extraction"),
+    videoVisualReading: readDefaultPrompt("video-visual-reading"),
     unitConversion: readDefaultPrompt("unit-conversion"),
     nutritionEstimation: readDefaultPrompt("nutrition-estimation"),
     autoTagging: readDefaultPrompt("auto-tagging"),

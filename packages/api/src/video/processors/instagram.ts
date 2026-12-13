@@ -282,7 +282,14 @@ export class InstagramProcessor extends BaseVideoProcessor {
         // Combine transcript with description
         const combinedText = [transcript, descriptionText].filter(Boolean).join("\n\n---\n\n");
 
-        return extractRecipeFromVideo(combinedText, metadata, recipeId, url, householdCategories);
+        return extractRecipeFromVideo(
+          combinedText,
+          metadata,
+          recipeId,
+          url,
+          householdCategories,
+          videoPath
+        );
       });
 
       const savedVideo = videoPath

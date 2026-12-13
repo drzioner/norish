@@ -10,6 +10,8 @@ export const SYSTEM_MESSAGES = {
   "recipe-extraction": "You extract recipe data as JSON-LD with both metric and US measurements.",
   "image-extraction":
     "You extract recipe data from images as JSON-LD with both metric and US measurements.",
+  "video-visual-reading":
+    "You read cooking video frames and report only what is visible, as JSON.",
   "unit-conversion": "Convert recipe measurements between metric and US systems.",
   "nutrition-estimation":
     "Estimate nutritional values for this recipe based on the ingredients. Return accurate per-serving values.",

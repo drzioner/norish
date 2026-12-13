@@ -147,6 +147,7 @@ export const PromptsConfigSchema = z.object({
   ingredientResolution: z.string().optional(),
   ingredientMatch: z.string().optional(),
   imageExtraction: z.string().optional(),
+  videoVisualReading: z.string().optional(),
   autoCategorization: z.string().optional(),
   allergyDetection: z.string().optional(),
   imageGenerationBrief: z.string().optional(),

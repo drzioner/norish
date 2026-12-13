@@ -51,6 +51,12 @@ export interface VideoExtractionSectionOptions extends RecipeExtractionSectionOp
    * Video uploader/creator name (optional).
    */
   uploader?: string;
+
+  /**
+   * Ingredients and steps read from the video's frames (optional). They fill
+   * in what the spoken words leave out, such as items shown but never named.
+   */
+  visualContent?: string | null;
 }
 
 /**
@@ -103,7 +109,7 @@ export function buildVideoExtractionSections(
   transcript: string,
   options: VideoExtractionSectionOptions
 ): string[] {
-  const { url, title, description, duration, uploader, categories } = options;
+  const { url, title, description, duration, uploader, categories, visualContent } = options;
 
   const durationMinutes = Math.floor(duration / 60);
   const durationSeconds = (duration % 60).toString().padStart(2, "0");
@@ -123,6 +129,11 @@ export function buildVideoExtractionSections(
   return [
     metadataLines.join("\n"),
     `VIDEO TRANSCRIPT:\n${transcript}`,
+    ...(visualContent
+      ? [
+          `VISUAL CONTENT (read from the frames; the transcript and description are authoritative for amounts):\n${visualContent}`,
+        ]
+      : []),
     "NOTE: This is a video transcript, not webpage text. Extract the recipe from the spoken content. If amounts are not specified, estimate typical quantities for the dish type.",
     householdCategoriesSection(categories),
   ];

@@ -12,8 +12,21 @@ Base: `v0.28.0-beta` (`218b597c0`), la misma versión que la imagen oficial fija
 | `6a4e36320` | La IA no inventa una receta cuando la página no tiene texto | PR upstream #803 |
 | `b7054c436` | Vídeo sin voz: se extrae de la descripción | PR upstream #795 |
 | `a08a06586` | Formato del test de #795 | PR upstream #795 |
+| (pendiente de hash) | Lectura visual de fotogramas: ingredientes y pasos que se ven en pantalla, que el audio no dice | Propia; resuelve el problema de upstream #790 |
 
 Se retira cada commit cuando upstream lo fusione en una versión nueva.
+
+## Lectura visual de vídeos (propia)
+
+Activar con `VIDEO_VISUAL_INTERVAL_SECONDS` (en `.env` o en el compose del homelab). `0` o sin valor la apaga.
+Recomendado: `7`. Con 7 segundos un vídeo de 4 min 34 s se lee en 4 collages (40 fotogramas, unos 62 s de
+modelo, sin ingredientes inventados en la prueba). A 5 segundos hay más detalle pero una invención (huevo),
+y tarda más. A 10 segundos es más barato pero pierde ingredientes como la mantequilla.
+Si el vídeo es muy largo, el intervalo sube para no pasar de 48 fotogramas.
+
+Qué hace: extrae los fotogramas con `ffmpeg`, los une en collages de 12, los manda al modelo de visión con el
+prompt `video-visual-reading` (editable en el admin) y añade lo que ve a la extracción como sección «VISUAL CONTENT».
+Si la lectura falla, la importación sigue con la transcripción y la descripción, y el fallo queda en el log.
 
 ## Comprobaciones (Node 26.13.1, `fnm`)
 
