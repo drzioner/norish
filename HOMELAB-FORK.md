@@ -13,6 +13,7 @@ Base: `v0.28.0-beta` (`218b597c0`), la misma versión que la imagen oficial fija
 | `b7054c436` | Vídeo sin voz: se extrae de la descripción | PR upstream #795 |
 | `a08a06586` | Formato del test de #795 | PR upstream #795 |
 | `eb2945c6e` | Lectura visual de fotogramas: ingredientes y pasos que se ven en pantalla, que el audio no dice | Propia; resuelve el problema de upstream #790 |
+| `48b2512c2` | Etiquetas del prompt de lectura visual en el admin (los 19 idiomas) | Propia |
 
 Se retira cada commit cuando upstream lo fusione en una versión nueva.
 
