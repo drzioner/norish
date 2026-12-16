@@ -130,6 +130,7 @@ export function createWorker<T>(
       maxStalledCount:
         QUEUE_SETTINGS[queueName].maxStalledCount ?? baseWorkerOptions.maxStalledCount,
       concurrency: QUEUE_SETTINGS[queueName].concurrency,
+      ...(QUEUE_SETTINGS[queueName].limiter ? { limiter: QUEUE_SETTINGS[queueName].limiter } : {}),
     }
   );
 

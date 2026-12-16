@@ -52,12 +52,26 @@ const RETRIED_TWICE: DefaultJobOptions = {
   backoff: { type: "exponential", delay: 2000 },
 };
 
+/**
+ * One AI job every five seconds per queue. Every AI call of the stack reaches
+ * the same provider through norish-ai-proxy, which admits a limited rate: the
+ * queues space their jobs so a batch import does not turn into a burst that
+ * the provider answers with 429/503 and that the retries then amplify.
+ */
+const AI_SPACING = { max: 1, duration: 5000 };
+
 /** What a queue runs with. */
 export interface QueueSettings {
   /** Its jobs' defaults; the administrator's retention is added when the queue is built. */
   jobOptions: DefaultJobOptions;
   /** How many of its jobs a worker runs at once. */
   concurrency: number;
+  /**
+   * How often its worker may start a job, on top of its concurrency. Used to
+   * space the AI queues: every one of their calls reaches the same provider,
+   * and a batch import would otherwise fire them all at once.
+   */
+  limiter?: { max: number; duration: number };
   /** How often (ms) its worker looks for a stalled job. */
   stalledInterval: number;
   /** How often a stalled job is put back to run again, where it differs from the workers' default. */
@@ -111,37 +125,43 @@ export const QUEUE_SETTINGS: Record<QueueName, QueueSettings> = {
   },
   [QUEUE_NAMES.NUTRITION_ESTIMATION]: {
     jobOptions: RETRIED_TWICE,
-    concurrency: 2,
+    concurrency: 1,
+    limiter: AI_SPACING,
     stalledInterval: 60_000,
     hangingThresholdMs: 15 * 60_000,
   },
   [QUEUE_NAMES.AUTO_TAGGING]: {
     jobOptions: RETRIED_TWICE,
-    concurrency: 2,
+    concurrency: 1,
+    limiter: AI_SPACING,
     stalledInterval: 60_000,
     hangingThresholdMs: 15 * 60_000,
   },
   [QUEUE_NAMES.AUTO_CATEGORIZATION]: {
     jobOptions: RETRIED_TWICE,
-    concurrency: 2,
+    concurrency: 1,
+    limiter: AI_SPACING,
     stalledInterval: 60_000,
     hangingThresholdMs: 15 * 60_000,
   },
   [QUEUE_NAMES.ALLERGY_DETECTION]: {
     jobOptions: RETRIED_TWICE,
-    concurrency: 2,
+    concurrency: 1,
+    limiter: AI_SPACING,
     stalledInterval: 60_000,
     hangingThresholdMs: 15 * 60_000,
   },
   [QUEUE_NAMES.RECIPE_PROVENANCE]: {
     jobOptions: RETRIED_TWICE,
-    concurrency: 2,
+    concurrency: 1,
+    limiter: AI_SPACING,
     stalledInterval: 60_000,
     hangingThresholdMs: 15 * 60_000,
   },
   [QUEUE_NAMES.INGREDIENT_LINKING]: {
     jobOptions: RETRIED_TWICE,
-    concurrency: 2,
+    concurrency: 1,
+    limiter: AI_SPACING,
     stalledInterval: 60_000,
     hangingThresholdMs: 15 * 60_000,
   },
