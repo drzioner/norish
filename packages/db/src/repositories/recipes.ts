@@ -11,6 +11,7 @@ import {
   inArray,
   isNull,
   lte,
+  max,
   notInArray,
   or,
   sql,
@@ -243,33 +244,45 @@ export async function getRecipeByUrl(url: string): Promise<FullRecipeDTO | null>
   return FullRecipeSchema.parse(recipe);
 }
 
-/** The household's recipe with this URL, the way imports find one. */
+/**
+ * The household's recipe with this URL and title, the way imports and copies find one.
+ * A URL holds the several dishes of one video, so the title is what tells them apart.
+ */
 export async function findRecipeByUrl(
   householdId: string,
   url: string | null | undefined,
+  name: string,
   conn: Db = db
 ): Promise<string | null> {
   const trimmed = url?.trim();
+  const title = name.trim();
 
-  if (!trimmed) return null;
+  if (!trimmed || !title) return null;
   const [row] = await conn
     .select({ id: recipes.id })
     .from(recipes)
-    .where(and(eq(recipes.householdId, householdId), eq(recipes.url, trimmed)))
+    .where(
+      and(
+        eq(recipes.householdId, householdId),
+        eq(recipes.url, trimmed),
+        sql`lower(${recipes.name}) = lower(${title})`
+      )
+    )
     .limit(1);
 
   return row?.id ?? null;
 }
 
-/** The household's recipe a copy of `sourceRecipeId` reuses: one by URL, else its copy however
- * saved. No title fallback as `findExistingRecipe` has. */
+/** The household's recipe a copy of `sourceRecipeId` reuses: one by URL and title, else its copy
+ * however saved. No title fallback as `findExistingRecipe` has. */
 async function findRecipeCopy(
   householdId: string,
   sourceRecipeId: string | undefined,
   url: string | null | undefined,
+  name: string,
   conn: Db = db
 ): Promise<string | null> {
-  const byUrl = await findRecipeByUrl(householdId, url, conn);
+  const byUrl = await findRecipeByUrl(householdId, url, name, conn);
 
   if (byUrl || !sourceRecipeId) return byUrl;
 
@@ -282,18 +295,33 @@ export async function recipeCopyState(
   recipeId: string
 ): Promise<HouseholdCopy | null> {
   const [row] = await db
-    .select({ householdId: recipes.householdId, url: recipes.url })
+    .select({ householdId: recipes.householdId, url: recipes.url, name: recipes.name })
     .from(recipes)
     .where(eq(recipes.id, recipeId));
 
   return householdCopy(row, householdId, recipeId, async () =>
-    copyWithId(await findRecipeCopy(householdId, recipeId, row?.url))
+    copyWithId(await findRecipeCopy(householdId, recipeId, row?.url, row?.name ?? ""))
   );
 }
 
 /**
+ * The dish index a new recipe with this URL takes: the next one after the user's recipes that
+ * share the URL, so each dish of a video has a row of its own. 0 without a URL or for the first.
+ */
+async function nextDishIndexTx(conn: Db, userId: string, url: string | null): Promise<number> {
+  if (!url) return 0;
+
+  const [row] = await conn
+    .select({ last: max(recipes.dishIndex) })
+    .from(recipes)
+    .where(and(eq(recipes.url, url), eq(recipes.userId, userId)));
+
+  return row?.last == null ? 0 : Number(row.last) + 1;
+}
+
+/**
  * Check if a recipe already exists within a household context.
- * First checks by URL (if provided), then falls back to exact title match.
+ * First checks by URL and title (if a URL is provided), then falls back to exact title match.
  * A title match never crosses URLs: where both recipes carry one and they
  * differ, they are two recipes sharing a name. Nor is a title ever matched
  * to one of `notByName`: an archive import passes the recipes it already
@@ -308,10 +336,12 @@ export async function findExistingRecipe(
 ): Promise<string | null> {
   const trimmedUrl = url?.trim();
 
-  // First try to find by URL if provided (most reliable)
-  const byUrl = await findRecipeByUrl(householdId, trimmedUrl);
+  // First try to find by URL and title if provided (most reliable). A dish a
+  // restore already wrote is not matched again: the dishes of one URL are told
+  // apart by title, never all taken for the first of them.
+  const byUrl = trimmedUrl ? await findRecipeByUrl(householdId, trimmedUrl, title) : null;
 
-  if (byUrl) {
+  if (byUrl && !notByName.includes(byUrl)) {
     dbLogger.debug({ url, recipeId: byUrl }, "Found existing recipe by URL");
 
     return byUrl;
@@ -471,6 +501,7 @@ export async function findRecipeIdByUrlForAccount(
     .select({ id: recipes.id })
     .from(recipes)
     .where(and(eq(recipes.url, url), await accountUseCondition(userId, recipes.householdId)))
+    .orderBy(asc(recipes.dishIndex))
     .limit(1);
 
   return row?.id ?? null;
@@ -1114,15 +1145,17 @@ export async function createRecipeWithRefs(
         copy.householdId,
         copy.savedFrom?.recipeId,
         toInsert.url,
+        toInsert.name,
         tx
       );
 
       if (reused) return { status: "existing", recipeId: reused };
     }
 
+    const dishIndex = await nextDishIndexTx(tx, userId, toInsert.url);
     const [inserted] = await tx
       .insert(recipes)
-      .values(toInsert)
+      .values({ ...toInsert, dishIndex })
       .onConflictDoNothing()
       .returning({ id: recipes.id });
 
@@ -1140,7 +1173,11 @@ export async function createRecipeWithRefs(
       }
 
       const existing = await tx.query.recipes.findFirst({
-        where: and(eq(recipes.url, toInsert.url!), eq(recipes.userId, userId)),
+        where: and(
+          eq(recipes.url, toInsert.url!),
+          eq(recipes.userId, userId),
+          eq(recipes.dishIndex, dishIndex)
+        ),
         columns: { id: true },
       });
 

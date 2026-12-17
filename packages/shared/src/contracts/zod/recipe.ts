@@ -24,7 +24,11 @@ export const recipeCategorySchema = StoredCategoryNameSchema;
 // The stored nutrients beyond the four, by the catalogue's keys rather than as any JSON.
 const nutritionExtras = ExtraNutrientsSchema.nullish();
 
-const RecipeSelectBaseSchema = createSelectSchema(recipes).extend({ nutritionExtras });
+// The dish index orders the dishes of one URL in storage; clients never read it.
+const RecipeSelectBaseSchema = createSelectSchema(recipes)
+  .omit({ dishIndex: true })
+  .extend({ nutritionExtras });
+
 export const RecipeInsertBaseSchema = createInsertSchema(recipes)
   .omit({
     id: true,

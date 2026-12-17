@@ -30,6 +30,10 @@ export const recipes = pgTable(
     name: text("name").notNull(),
     description: text("description"),
     url: text("url"),
+    // The dish of a source that shows several: 0 for the import's own recipe,
+    // then 1, 2 … in the order the video shows them. One URL holds one recipe
+    // per dish, and the dish is what tells them apart.
+    dishIndex: integer("dish_index").notNull().default(0),
     servings: integer("servings").notNull().default(1),
     prepMinutes: integer("prep_minutes"),
     cookMinutes: integer("cook_minutes"),
@@ -72,7 +76,7 @@ export const recipes = pgTable(
     index("idx_recipes_user_id").on(t.userId),
     index("idx_recipes_household_id").on(t.householdId),
     index("idx_recipes_name").on(t.name),
-    unique("uq_recipes_url_user").on(t.url, t.userId),
+    unique("uq_recipes_url_user_dish").on(t.url, t.userId, t.dishIndex),
     index("idx_recipes_created_at_desc").on(t.createdAt.desc()),
     index("idx_recipes_total_minutes").on(t.totalMinutes),
     index("idx_recipes_prep_minutes").on(t.prepMinutes),
