@@ -244,37 +244,56 @@ export async function getRecipeByUrl(url: string): Promise<FullRecipeDTO | null>
   return FullRecipeSchema.parse(recipe);
 }
 
-/**
- * The household's recipe with this URL and title, the way imports and copies find one.
- * A URL holds the several dishes of one video, so the title is what tells them apart.
- */
-export async function findRecipeByUrl(
+/** The household's recipes with this URL: one, or the several dishes of one video. */
+async function recipesWithUrl(
   householdId: string,
-  url: string | null | undefined,
-  name: string,
+  url: string,
   conn: Db = db
-): Promise<string | null> {
-  const trimmed = url?.trim();
-  const title = name.trim();
-
-  if (!trimmed || !title) return null;
-  const [row] = await conn
-    .select({ id: recipes.id })
+): Promise<{ id: string; name: string }[]> {
+  return conn
+    .select({ id: recipes.id, name: recipes.name })
     .from(recipes)
-    .where(
-      and(
-        eq(recipes.householdId, householdId),
-        eq(recipes.url, trimmed),
-        sql`lower(${recipes.name}) = lower(${title})`
-      )
-    )
-    .limit(1);
-
-  return row?.id ?? null;
+    .where(and(eq(recipes.householdId, householdId), eq(recipes.url, url)));
 }
 
-/** The household's recipe a copy of `sourceRecipeId` reuses: one by URL and title, else its copy
- * however saved. No title fallback as `findExistingRecipe` has. */
+function sameTitle(a: string, b: string): boolean {
+  return a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+}
+
+/**
+ * The recipe a URL names for an import. One URL is one recipe, so the only one it holds is
+ * the answer, unless this import has written it already under another title. With several
+ * dishes under the URL, the title tells them apart.
+ */
+function recipeForUrl(
+  sameUrl: readonly { id: string; name: string }[],
+  title: string,
+  notByName: readonly string[]
+): string | null {
+  if (sameUrl.length === 1) {
+    const [only] = sameUrl;
+
+    return only && (!notByName.includes(only.id) || sameTitle(only.name, title)) ? only.id : null;
+  }
+
+  return sameUrl.find((r) => sameTitle(r.name, title) && !notByName.includes(r.id))?.id ?? null;
+}
+
+/** Whether the URL of a recipe names several dishes in its household, as a video's dishes do. */
+async function urlNamesSeveralDishes(sourceRecipeId: string, conn: Db = db): Promise<boolean> {
+  const [source] = await conn
+    .select({ url: recipes.url, householdId: recipes.householdId })
+    .from(recipes)
+    .where(eq(recipes.id, sourceRecipeId));
+
+  if (!source?.url) return false;
+
+  return (await recipesWithUrl(source.householdId, source.url, conn)).length > 1;
+}
+
+/** The household's recipe a copy of `sourceRecipeId` reuses: one by URL, else its copy however
+ * saved. Where the URL names several dishes the title tells them apart. No title fallback as
+ * `findExistingRecipe` has. */
 async function findRecipeCopy(
   householdId: string,
   sourceRecipeId: string | undefined,
@@ -282,9 +301,20 @@ async function findRecipeCopy(
   name: string,
   conn: Db = db
 ): Promise<string | null> {
-  const byUrl = await findRecipeByUrl(householdId, url, name, conn);
+  const trimmed = url?.trim();
 
-  if (byUrl || !sourceRecipeId) return byUrl;
+  if (trimmed) {
+    const sameUrl = await recipesWithUrl(householdId, trimmed, conn);
+    const severalDishes =
+      sameUrl.length > 1 ||
+      (!!sourceRecipeId && (await urlNamesSeveralDishes(sourceRecipeId, conn)));
+    const byUrl =
+      sameUrl.find((r) => sameTitle(r.name, name)) ?? (severalDishes ? undefined : sameUrl[0]);
+
+    if (byUrl) return byUrl.id;
+  }
+
+  if (!sourceRecipeId) return null;
 
   return findSavedRecipe(householdId, sourceRecipeId, conn);
 }
@@ -307,11 +337,16 @@ export async function recipeCopyState(
 /**
  * The dish index a new recipe with this URL takes: the next one after the user's recipes that
  * share the URL, so each dish of a video has a row of its own. 0 without a URL or for the first.
+ * The transaction locks the URL first, so two dishes saved at once take different indexes.
  */
-async function nextDishIndexTx(conn: Db, userId: string, url: string | null): Promise<number> {
+async function nextDishIndexTx(tx: Db, userId: string, url: string | null): Promise<number> {
   if (!url) return 0;
 
-  const [row] = await conn
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`dish:${userId}:${url}`}, 0))`
+  );
+
+  const [row] = await tx
     .select({ last: max(recipes.dishIndex) })
     .from(recipes)
     .where(and(eq(recipes.url, url), eq(recipes.userId, userId)));
@@ -336,12 +371,13 @@ export async function findExistingRecipe(
 ): Promise<string | null> {
   const trimmedUrl = url?.trim();
 
-  // First try to find by URL and title if provided (most reliable). A dish a
-  // restore already wrote is not matched again: the dishes of one URL are told
-  // apart by title, never all taken for the first of them.
-  const byUrl = trimmedUrl ? await findRecipeByUrl(householdId, trimmedUrl, title) : null;
+  // First try to find by URL if provided (most reliable). The several dishes of
+  // one video share a URL, and then the title tells them apart.
+  const byUrl = trimmedUrl
+    ? recipeForUrl(await recipesWithUrl(householdId, trimmedUrl), title, notByName)
+    : null;
 
-  if (byUrl && !notByName.includes(byUrl)) {
+  if (byUrl) {
     dbLogger.debug({ url, recipeId: byUrl }, "Found existing recipe by URL");
 
     return byUrl;
@@ -1114,7 +1150,8 @@ export async function createRecipeWithRefs(
     userId,
     description: payload.description ? stripHtmlTags(payload.description) : null,
     notes: payload.notes ?? null,
-    url: payload.url ?? null,
+    // An empty URL is no URL: two empty ones would otherwise collide under the unique key.
+    url: payload.url || null,
     dishColor: payload.dishColor ?? null,
     servings: payload.servings ?? 1,
     systemUsed: payload.systemUsed,
