@@ -115,7 +115,8 @@ export abstract class BaseVideoProcessor implements VideoProcessor {
 
       return savedVideo;
     } catch (err) {
-      log.warn({ err }, "Failed to save video file");
+      // The recipe is kept without its video; logged as an error so the loss shows up.
+      log.error({ err, recipeId }, "Failed to save video file, keeping the recipe without it");
 
       return null;
     }
