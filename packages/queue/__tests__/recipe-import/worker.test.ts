@@ -150,6 +150,69 @@ describe("processImportJob", () => {
     );
   });
 
+  describe("a video that shows several dishes", () => {
+    const menuJob = {
+      id: "job-1",
+      attemptsMade: 0,
+      opts: {},
+      data: {
+        url: "https://example.com/menu",
+        recipeId: "recipe-77",
+        userId: "user-1",
+        householdId: "household-1",
+      },
+    } as unknown as Job<RecipeImportJobData>;
+
+    beforeEach(() => {
+      parseRecipeFromUrl.mockResolvedValue({
+        recipe: PARSED_RECIPE,
+        usedAI: true,
+        dishes: [
+          { recipeId: "recipe-77", recipe: PARSED_RECIPE },
+          { recipeId: "dish-2", recipe: { ...PARSED_RECIPE, id: "dish-2", name: "Ensalada" } },
+        ],
+      });
+      createRecipeWithRefs.mockImplementation(async (recipeId: string) => ({
+        status: "inserted",
+        recipeId,
+      }));
+      dashboardRecipe.mockImplementation(async (recipeId: string) => ({
+        id: recipeId,
+        name: recipeId,
+        householdId: "household-1",
+      }));
+    });
+
+    it("saves each further dish as its own recipe, after the import's own", async () => {
+      const { processRecipeImportJob } = await import("../../src/recipe-import/worker");
+
+      const createdId = await processRecipeImportJob(menuJob);
+
+      expect(createRecipeWithRefs.mock.calls.map((call) => call[0])).toEqual([
+        "recipe-77",
+        "dish-2",
+      ]);
+      expect(createdId).toBe("recipe-77");
+      expect(publishRecipe).toHaveBeenCalledWith(
+        "created",
+        { recipe: expect.objectContaining({ id: "dish-2" }) },
+        expect.anything()
+      );
+    });
+
+    it("keeps the dishes saved when another dish fails to save", async () => {
+      const { processRecipeImportJob } = await import("../../src/recipe-import/worker");
+
+      createRecipeWithRefs.mockImplementation(async (recipeId: string) => {
+        if (recipeId === "dish-2") throw new Error("disk full");
+
+        return { status: "inserted", recipeId };
+      });
+
+      await expect(processRecipeImportJob(menuJob)).resolves.toBe("recipe-77");
+    });
+  });
+
   it("parses with the importing household's Categories", async () => {
     const { processRecipeImportJob } = await import("../../src/recipe-import/worker");
 

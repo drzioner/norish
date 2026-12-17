@@ -1,19 +1,17 @@
 import { decode } from "html-entities";
 
 import type { RecipeVerdict } from "@norish/api/parser/import-triage";
-import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import type { SiteAuthTokenDecryptedDto } from "@norish/shared/contracts/dto/site-auth-tokens";
 import { fetchRenderedPage } from "@norish/api/parser/fetch";
 import { judgeRecipe } from "@norish/api/parser/import-triage";
 import { extractRecipeWithAI } from "@norish/api/parser/recipe-extraction";
-import { extractRecipeFromVideo } from "@norish/api/video/normalizer";
+import { extractDishRecipesFromVideo } from "@norish/api/video/normalizer";
 import { transcribe } from "@norish/shared-server/ai/runtime/runtime";
 import { videoLogger as log } from "@norish/shared-server/logger";
 import { downloadImage } from "@norish/shared-server/media/storage";
 
-import type { VideoMetadata, VideoProcessorContext } from "../types";
+import type { VideoDishRecipe, VideoMetadata, VideoProcessorContext } from "../types";
 import { BaseVideoProcessor } from "../base-processor";
-import { hasCookingSteps } from "../cooking-steps";
 import { captionFailureAllowsTranscription, isMediaUnavailable } from "../errors";
 
 /** The page's description meta tag, with either attribute order. */
@@ -80,7 +78,7 @@ function captionClearlyHoldsRecipe(
 export class InstagramProcessor extends BaseVideoProcessor {
   readonly name: string = "InstagramProcessor";
 
-  async process(context: VideoProcessorContext): Promise<FullRecipeInsertDTO> {
+  async process(context: VideoProcessorContext): Promise<VideoDishRecipe[]> {
     const { url, recipeId, tokens, householdCategories } = context;
 
     log.info({ url }, "Processing Instagram post");
@@ -121,7 +119,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
     metadata: VideoMetadata,
     tokens: SiteAuthTokenDecryptedDto[] | undefined,
     householdCategories: readonly string[]
-  ): Promise<FullRecipeInsertDTO> {
+  ): Promise<VideoDishRecipe[]> {
     log.info({ url }, "Detected Instagram image post");
 
     let description = metadata.description?.trim() || "";
@@ -174,7 +172,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
       "Successfully extracted recipe from Instagram image post"
     );
 
-    return recipe;
+    return [{ recipeId, recipe }];
   }
 
   /**
@@ -187,7 +185,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
     metadata: VideoMetadata,
     tokens: SiteAuthTokenDecryptedDto[] | undefined,
     householdCategories: readonly string[]
-  ): Promise<FullRecipeInsertDTO> {
+  ): Promise<VideoDishRecipe[]> {
     let audioPath: string | null = null;
     let videoPath: string | null = null;
 
@@ -207,7 +205,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
       // caption is weighed, so it is asked once.
       const descriptionText = metadata.description?.trim() || "";
       const verdict = await judgeRecipe(descriptionText);
-      let captionRecipe: FullRecipeInsertDTO | null = null;
+      let captionDishes: VideoDishRecipe[] | null = null;
 
       if (captionClearlyHoldsRecipe(descriptionText, verdict, 201)) {
         log.info(
@@ -218,7 +216,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
         // A failed description extraction is not terminal: the audio itself
         // is still there to transcribe.
         try {
-          const recipe = await extractRecipeFromVideo(
+          const dishes = await extractDishRecipesFromVideo(
             descriptionText,
             metadata,
             recipeId,
@@ -226,17 +224,20 @@ export class InstagramProcessor extends BaseVideoProcessor {
             householdCategories
           );
 
-          if (hasCookingSteps(recipe)) {
-            log.info({ url }, "Successfully extracted recipe from description");
-            const savedVideo = videoPath
-              ? await this.saveVideo(videoPath, recipeId, metadata.duration)
-              : null;
+          if (this.isCompleteCaptionRead(dishes)) {
+            log.info(
+              { url, dishes: dishes.length },
+              "Successfully extracted recipes from description"
+            );
 
-            return this.addVideoToRecipe(recipe, savedVideo);
+            return this.attachVideo(dishes, videoPath, metadata.duration);
           }
 
-          captionRecipe = recipe;
-          log.info({ url }, "Description held no steps, transcribing for the method");
+          captionDishes = dishes;
+          log.info(
+            { url },
+            "Description held no steps for every dish, transcribing for the method"
+          );
         } catch (descriptionExtractionError) {
           if (!captionFailureAllowsTranscription(descriptionExtractionError)) {
             throw descriptionExtractionError;
@@ -250,7 +251,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
       }
 
       // Fall back to audio transcription
-      const recipe = await this.withTranscriptSteps(captionRecipe, async () => {
+      const dishes = await this.withTranscriptSteps(captionDishes, async () => {
         try {
           audioPath = await this.downloadAudio(url, tokens);
         } catch (audioError) {
@@ -260,12 +261,14 @@ export class InstagramProcessor extends BaseVideoProcessor {
             "Audio download failed, attempting description extraction"
           );
 
-          if (!captionRecipe && captionMayHoldRecipe(descriptionText, verdict, 50)) {
+          if (!captionDishes && captionMayHoldRecipe(descriptionText, verdict, 50)) {
             try {
-              return await extractRecipeWithAI(descriptionText, recipeId, {
+              const recipe = await extractRecipeWithAI(descriptionText, recipeId, {
                 url,
                 householdCategories,
               });
+
+              return [{ recipeId, recipe }];
             } catch (descriptionError) {
               log.warn({ url, err: descriptionError }, "Description extraction failed too");
             }
@@ -282,7 +285,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
         // Combine transcript with description
         const combinedText = [transcript, descriptionText].filter(Boolean).join("\n\n---\n\n");
 
-        return extractRecipeFromVideo(
+        return extractDishRecipesFromVideo(
           combinedText,
           metadata,
           recipeId,
@@ -292,11 +295,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
         );
       });
 
-      const savedVideo = videoPath
-        ? await this.saveVideo(videoPath, recipeId, metadata.duration)
-        : null;
-
-      return this.addVideoToRecipe(recipe, savedVideo);
+      return this.attachVideo(dishes, videoPath, metadata.duration);
     } finally {
       await this.cleanup(audioPath);
       if (videoPath?.includes("video-temp")) {

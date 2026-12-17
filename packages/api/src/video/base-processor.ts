@@ -11,8 +11,13 @@ import {
 import { videoLogger as log } from "@norish/shared-server/logger";
 import { convertToMp4, saveVideoFile } from "@norish/shared-server/media/storage";
 
-import type { VideoMetadata, VideoProcessor, VideoProcessorContext } from "./types";
-import { hasCookingSteps } from "./cooking-steps";
+import type {
+  VideoDishRecipe,
+  VideoMetadata,
+  VideoProcessor,
+  VideoProcessorContext,
+} from "./types";
+import { everyDishHasCookingSteps, someDishHasCookingSteps } from "./cooking-steps";
 
 /**
  * Saved video result with path and duration.
@@ -29,7 +34,7 @@ export interface SavedVideo {
 export abstract class BaseVideoProcessor implements VideoProcessor {
   abstract readonly name: string;
 
-  abstract process(context: VideoProcessorContext): Promise<FullRecipeInsertDTO>;
+  abstract process(context: VideoProcessorContext): Promise<VideoDishRecipe[]>;
 
   /**
    * Get video metadata from URL.
@@ -124,24 +129,51 @@ export abstract class BaseVideoProcessor implements VideoProcessor {
   }
 
   /**
-   * A caption recipe without steps still tries the transcript for its method,
-   * and is kept when the transcript brings none or fails.
+   * Whether a caption read is complete enough to stand without a transcript:
+   * every dish it lists has its cooking steps.
+   */
+  protected isCompleteCaptionRead(dishes: readonly VideoDishRecipe[]): boolean {
+    return everyDishHasCookingSteps(dishes);
+  }
+
+  /**
+   * A caption read without steps still tries the transcript for its method, and is
+   * kept when the transcript brings no dish with steps or fails.
    */
   protected async withTranscriptSteps(
-    captionRecipe: FullRecipeInsertDTO | null,
-    fromTranscript: () => Promise<FullRecipeInsertDTO>
-  ): Promise<FullRecipeInsertDTO> {
-    if (!captionRecipe) return fromTranscript();
+    captionDishes: VideoDishRecipe[] | null,
+    fromTranscript: () => Promise<VideoDishRecipe[]>
+  ): Promise<VideoDishRecipe[]> {
+    if (!captionDishes) return fromTranscript();
 
     try {
-      const recipe = await fromTranscript();
+      const dishes = await fromTranscript();
 
-      return hasCookingSteps(recipe) ? recipe : captionRecipe;
+      return someDishHasCookingSteps(dishes) ? dishes : captionDishes;
     } catch (err) {
       log.warn({ err }, "Transcription failed, keeping the caption recipe without steps");
 
-      return captionRecipe;
+      return captionDishes;
     }
+  }
+
+  /**
+   * Save the downloaded video once for each dish: every recipe shows its own copy.
+   */
+  protected async attachVideo(
+    dishes: VideoDishRecipe[],
+    videoPath: string | null,
+    duration: number
+  ): Promise<VideoDishRecipe[]> {
+    if (!videoPath) return dishes;
+
+    for (const dish of dishes) {
+      const savedVideo = await this.saveVideo(videoPath, dish.recipeId, duration);
+
+      this.addVideoToRecipe(dish.recipe, savedVideo);
+    }
+
+    return dishes;
   }
 
   /**

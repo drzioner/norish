@@ -2,19 +2,21 @@
 /**
  * When the YouTube processor falls back from captions to transcription (#645):
  * only when the captions held no usable recipe, never when the AI provider
- * itself refused, which a transcription would only ask again.
+ * itself refused, which a transcription would only ask again. A video that
+ * shows several dishes yields one recipe for each, each with the video.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import { YouTubeProcessor } from "@norish/api/video/processors/youtube";
 import { AIProviderError, AIResponseError } from "@norish/shared-server/ai/runtime/errors";
+import { saveVideoFile } from "@norish/shared-server/media/storage";
 
 const boundary = vi.hoisted(() => ({
   getVideoMetadata: vi.fn(),
   downloadVideoAudio: vi.fn(),
   transcribe: vi.fn(),
-  extractRecipeFromVideo: vi.fn(),
+  extractDishRecipesFromVideo: vi.fn(),
 }));
 
 vi.mock("@norish/api/video/yt-dlp", () => ({
@@ -34,17 +36,23 @@ vi.mock("@norish/shared-server/media/storage", () => ({
 
 vi.mock("@norish/shared-server/ai/runtime/runtime", () => ({ transcribe: boundary.transcribe }));
 vi.mock("@norish/api/video/normalizer", () => ({
-  extractRecipeFromVideo: boundary.extractRecipeFromVideo,
+  extractDishRecipesFromVideo: boundary.extractDishRecipesFromVideo,
 }));
 vi.mock("@norish/api/video/cleanup", () => ({ cleanupFile: vi.fn() }));
 vi.mock("@norish/shared-server/logger", () => ({
   videoLogger: { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
+/** The one dish a video with a single recipe yields, under the import's own recipe ID. */
+function oneDish(recipe: FullRecipeInsertDTO) {
+  return [{ recipeId: "recipe-1", recipe }];
+}
+
 function process() {
   return new YouTubeProcessor().process({
     url: "https://www.youtube.com/watch?v=abc",
     recipeId: "recipe-1",
+    householdCategories: [],
   });
 }
 
@@ -66,39 +74,67 @@ describe("a caption extraction that fails", () => {
       retryable: true,
     });
 
-    boundary.extractRecipeFromVideo.mockRejectedValue(rateLimited);
+    boundary.extractDishRecipesFromVideo.mockRejectedValue(rateLimited);
 
     await expect(process()).rejects.toBe(rateLimited);
     expect(boundary.transcribe).not.toHaveBeenCalled();
   });
 
   it("falls back to transcription when the captions held no usable recipe", async () => {
-    boundary.extractRecipeFromVideo
+    boundary.extractDishRecipesFromVideo
       .mockRejectedValueOnce(new AIResponseError("missing required fields"))
-      .mockResolvedValueOnce({ name: "Pasta" } as FullRecipeInsertDTO);
+      .mockResolvedValueOnce(oneDish({ name: "Pasta" } as FullRecipeInsertDTO));
 
-    await expect(process()).resolves.toMatchObject({ name: "Pasta" });
+    await expect(process()).resolves.toMatchObject([{ recipe: { name: "Pasta" } }]);
     expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
   });
 });
 
 describe("a caption recipe without steps", () => {
-  const stepless = () => ({ name: "Caption pasta", steps: [] }) as FullRecipeInsertDTO;
+  const stepless = () => oneDish({ name: "Caption pasta", steps: [] } as FullRecipeInsertDTO);
 
   it("transcribes the video for its method", async () => {
-    boundary.extractRecipeFromVideo.mockResolvedValueOnce(stepless()).mockResolvedValueOnce({
-      name: "Pasta",
-      steps: [{ step: "Boil the pasta.", systemUsed: "metric", order: 0 }],
-    } as FullRecipeInsertDTO);
+    boundary.extractDishRecipesFromVideo.mockResolvedValueOnce(stepless()).mockResolvedValueOnce(
+      oneDish({
+        name: "Pasta",
+        steps: [{ step: "Boil the pasta.", systemUsed: "metric", order: 1 }],
+      } as FullRecipeInsertDTO)
+    );
 
-    await expect(process()).resolves.toMatchObject({ name: "Pasta" });
+    await expect(process()).resolves.toMatchObject([{ recipe: { name: "Pasta" } }]);
     expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
   });
 
   it("keeps the caption recipe when transcription fails", async () => {
-    boundary.extractRecipeFromVideo.mockResolvedValueOnce(stepless());
+    boundary.extractDishRecipesFromVideo.mockResolvedValueOnce(stepless());
     boundary.transcribe.mockRejectedValue(new Error("Transcription provider unreachable"));
 
-    await expect(process()).resolves.toMatchObject({ name: "Caption pasta" });
+    await expect(process()).resolves.toMatchObject([{ recipe: { name: "Caption pasta" } }]);
+  });
+});
+
+describe("a video that shows several dishes", () => {
+  it("returns every dish, each saved with its own copy of the video", async () => {
+    const withSteps = (name: string) =>
+      ({
+        name,
+        steps: [{ step: `Cook the ${name}.`, systemUsed: "metric", order: 1 }],
+      }) as unknown as FullRecipeInsertDTO;
+
+    boundary.extractDishRecipesFromVideo.mockResolvedValueOnce([
+      { recipeId: "recipe-1", recipe: withSteps("Rice") },
+      { recipeId: "recipe-2", recipe: withSteps("Salad") },
+    ]);
+
+    const dishes = await process();
+
+    expect(dishes.map((dish) => [dish.recipeId, dish.recipe.name])).toEqual([
+      ["recipe-1", "Rice"],
+      ["recipe-2", "Salad"],
+    ]);
+    expect(dishes.every((dish) => dish.recipe.videos?.length === 1)).toBe(true);
+    expect(saveVideoFile).toHaveBeenCalledWith("/tmp/v.mp4", "recipe-1", 47);
+    expect(saveVideoFile).toHaveBeenCalledWith("/tmp/v.mp4", "recipe-2", 47);
+    expect(boundary.transcribe).not.toHaveBeenCalled();
   });
 });

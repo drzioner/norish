@@ -35,7 +35,9 @@ vi.mock("@norish/shared-server/media/storage", () => ({
 
 vi.mock("@norish/shared-server/ai/runtime/runtime", () => ({ transcribe: boundary.transcribe }));
 vi.mock("@norish/api/video/normalizer", () => ({
-  extractRecipeFromVideo: boundary.extractRecipeFromVideo,
+  extractDishRecipesFromVideo: async (...args: unknown[]) => [
+    { recipeId: String(args[2]), recipe: await boundary.extractRecipeFromVideo(...args) },
+  ],
 }));
 vi.mock("@norish/api/video/cleanup", () => ({ cleanupFile: vi.fn() }));
 vi.mock("@norish/shared-server/logger", () => ({
@@ -74,7 +76,7 @@ describe("a video with speech", () => {
   it("extracts from the transcript and the description together", async () => {
     boundary.transcribe.mockResolvedValue("first, warm the milk");
 
-    await expect(process()).resolves.toMatchObject({ name: "Garlic bread" });
+    await expect(process()).resolves.toMatchObject([{ recipe: { name: "Garlic bread" } }]);
     expect(boundary.extractRecipeFromVideo.mock.calls[0]![0]).toBe(
       `first, warm the milk\n\n---\n\n${DESCRIPTION}`
     );
@@ -87,10 +89,9 @@ describe("a video without speech", () => {
   });
 
   it("extracts from the description alone", async () => {
-    await expect(process()).resolves.toMatchObject({
-      name: "Garlic bread",
-      videos: [{ video: "recipes/recipe-1/v.mp4", duration: 15, order: 0 }],
-    });
+    await expect(process()).resolves.toMatchObject([
+      { recipe: { name: "Garlic bread", videos: [{ video: "recipes/recipe-1/v.mp4", duration: 15, order: 0 }] } },
+    ]);
     expect(boundary.extractRecipeFromVideo.mock.calls[0]![0]).toBe(DESCRIPTION);
   });
 

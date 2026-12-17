@@ -1,4 +1,5 @@
 import type { PageSummary } from "@norish/api/parser/page-summary";
+import type { VideoDishRecipe } from "@norish/api/video/types";
 import type { ContentIndicatorsConfig } from "@norish/config/zod/server-config";
 import type { SiteAuthTokenDecryptedDto } from "@norish/shared/contracts/dto/site-auth-tokens";
 import { extractSanitizedBody } from "@norish/api/parser/extraction-sanitizer";
@@ -32,6 +33,11 @@ import { isHeadingText } from "@norish/shared/lib/ingredient-text";
 
 export interface ParseRecipeResult {
   recipe: FullRecipeInsertDTO;
+  /**
+   * The recipes a video yields, one per dish, the first being `recipe`. Only a
+   * video sets it; each dish is saved under the recipe ID it carries.
+   */
+  dishes?: VideoDishRecipe[];
   /** Whether AI was used for extraction (affects auto-tagging) */
   usedAI: boolean;
   /** Import triage scored the structured parse as incomplete, and nothing better came */
@@ -271,9 +277,12 @@ async function tryHandleVideoUrl(
   }
 
   const { processVideoRecipe } = await import("@norish/api/video/processor");
-  const recipe = await processVideoRecipe(url, recipeId, tokens, householdCategories);
+  const dishes = await processVideoRecipe(url, recipeId, tokens, householdCategories);
+  const [first] = dishes;
 
-  return { recipe, usedAI: true };
+  if (!first) throw new Error("The video yielded no recipe.");
+
+  return { recipe: first.recipe, dishes, usedAI: true };
 }
 
 /**

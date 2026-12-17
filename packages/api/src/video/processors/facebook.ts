@@ -1,7 +1,6 @@
-import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import { videoLogger as log } from "@norish/shared-server/logger";
 
-import type { VideoProcessorContext } from "../types";
+import type { VideoDishRecipe, VideoProcessorContext } from "../types";
 import { InstagramProcessor } from "./instagram";
 
 /**
@@ -11,7 +10,7 @@ import { InstagramProcessor } from "./instagram";
 export class FacebookProcessor extends InstagramProcessor {
   override readonly name = "FacebookProcessor";
 
-  override async process(context: VideoProcessorContext): Promise<FullRecipeInsertDTO> {
+  override async process(context: VideoProcessorContext): Promise<VideoDishRecipe[]> {
     log.info({ url: context.url }, "Processing Facebook post (using Instagram logic)");
 
     return super.process(context);

@@ -1,10 +1,9 @@
-import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
-import { extractRecipeFromVideo } from "@norish/api/video/normalizer";
+import { extractDishRecipesFromVideo } from "@norish/api/video/normalizer";
 import { EmptyTranscriptError } from "@norish/shared-server/ai/runtime/errors";
 import { transcribe } from "@norish/shared-server/ai/runtime/runtime";
 import { videoLogger as log } from "@norish/shared-server/logger";
 
-import type { VideoProcessorContext } from "../types";
+import type { VideoDishRecipe, VideoProcessorContext } from "../types";
 import { BaseVideoProcessor } from "../base-processor";
 
 /**
@@ -15,7 +14,7 @@ import { BaseVideoProcessor } from "../base-processor";
 export class GenericVideoProcessor extends BaseVideoProcessor {
   readonly name = "GenericVideoProcessor";
 
-  async process(context: VideoProcessorContext): Promise<FullRecipeInsertDTO> {
+  async process(context: VideoProcessorContext): Promise<VideoDishRecipe[]> {
     const { url, recipeId, tokens, householdCategories } = context;
 
     let audioPath: string | null = null;
@@ -53,7 +52,7 @@ export class GenericVideoProcessor extends BaseVideoProcessor {
       // Combine transcript with description
       const combinedText = [transcript, descriptionText].filter(Boolean).join("\n\n---\n\n");
 
-      const recipe = await extractRecipeFromVideo(
+      const dishes = await extractDishRecipesFromVideo(
         combinedText,
         metadata,
         recipeId,
@@ -62,11 +61,7 @@ export class GenericVideoProcessor extends BaseVideoProcessor {
         videoPath
       );
 
-      const savedVideo = videoPath
-        ? await this.saveVideo(videoPath, recipeId, metadata.duration)
-        : null;
-
-      return this.addVideoToRecipe(recipe, savedVideo);
+      return this.attachVideo(dishes, videoPath, metadata.duration);
     } finally {
       await this.cleanup(audioPath);
       if (videoPath?.includes("video-temp")) {

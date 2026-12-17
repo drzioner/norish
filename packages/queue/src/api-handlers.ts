@@ -11,6 +11,11 @@ import type { ImageImportFile } from "./contracts/job-types";
 
 export interface QueueParseRecipeResult {
   recipe: FullRecipeInsertDTO;
+  /**
+   * A video's recipes, one per dish, the first being `recipe`. Each dish is saved
+   * under the recipe ID it carries.
+   */
+  dishes?: { recipeId: string; recipe: FullRecipeInsertDTO }[];
   usedAI: boolean;
   /** Import triage scored the kept structured parse as incomplete */
   incomplete?: boolean;

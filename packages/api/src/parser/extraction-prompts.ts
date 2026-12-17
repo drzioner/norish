@@ -57,6 +57,63 @@ export interface VideoExtractionSectionOptions extends RecipeExtractionSectionOp
    * in what the spoken words leave out, such as items shown but never named.
    */
   visualContent?: string | null;
+
+  /**
+   * The one dish of a video that shows several: its recipe is extracted alone.
+   */
+  dish?: VideoDishFocus | null;
+}
+
+/** The dish a video's recipe is extracted for, out of the `count` the video shows. */
+export interface VideoDishFocus {
+  title: string;
+  count: number;
+}
+
+/** The metadata lines that open every video extraction input. */
+function videoMetadataLines(
+  title: string,
+  url: string | undefined,
+  duration: number,
+  description: string | undefined,
+  uploader: string | undefined,
+  sourceLabel: string
+): string[] {
+  const durationMinutes = Math.floor(duration / 60);
+  const durationSeconds = (duration % 60).toString().padStart(2, "0");
+
+  const metadataLines = [
+    `SOURCE: ${sourceLabel} (${title})`,
+    `URL: ${url}`,
+    `TITLE: ${title}`,
+    `DESCRIPTION: ${description || "No description provided"}`,
+    `DURATION: ${durationMinutes}:${durationSeconds}`,
+  ];
+
+  if (uploader) {
+    metadataLines.push(`UPLOADER: ${uploader}`);
+  }
+
+  return metadataLines;
+}
+
+/**
+ * Sections for listing the dishes a video prepares, one title for each.
+ *
+ * @param transcript - The video transcript text.
+ * @param options - Video metadata.
+ */
+export function buildVideoDishListSections(
+  transcript: string,
+  options: Omit<VideoExtractionSectionOptions, "categories" | "visualContent" | "dish">
+): string[] {
+  const { url, title, description, duration, uploader } = options;
+
+  return [
+    videoMetadataLines(title, url, duration, description, uploader, "Video transcript").join("\n"),
+    `VIDEO TRANSCRIPT:\n${transcript}`,
+    "NOTE: List every dish this video prepares or assembles, in the order the video shows them, one entry each. A dish that is only mentioned, tasted, or shown finished is not listed. Title each dish from its own main ingredient and preparation, in the video's language. A title is never the video's title and never carries a number. A video that prepares one dish lists one.",
+  ];
 }
 
 /**
@@ -109,29 +166,19 @@ export function buildVideoExtractionSections(
   transcript: string,
   options: VideoExtractionSectionOptions
 ): string[] {
-  const { url, title, description, duration, uploader, categories, visualContent } = options;
-
-  const durationMinutes = Math.floor(duration / 60);
-  const durationSeconds = (duration % 60).toString().padStart(2, "0");
-
-  const metadataLines = [
-    `SOURCE: Video transcript (${title})`,
-    `URL: ${url}`,
-    `TITLE: ${title}`,
-    `DESCRIPTION: ${description || "No description provided"}`,
-    `DURATION: ${durationMinutes}:${durationSeconds}`,
-  ];
-
-  if (uploader) {
-    metadataLines.push(`UPLOADER: ${uploader}`);
-  }
+  const { url, title, description, duration, uploader, categories, visualContent, dish } = options;
 
   return [
-    metadataLines.join("\n"),
+    videoMetadataLines(title, url, duration, description, uploader, "Video transcript").join("\n"),
     `VIDEO TRANSCRIPT:\n${transcript}`,
     ...(visualContent
       ? [
           `VISUAL CONTENT (read from the frames; the transcript and description are authoritative for amounts):\n${visualContent}`,
+        ]
+      : []),
+    ...(dish
+      ? [
+          `DISH: This video shows ${dish.count} dishes. Extract only the recipe for "${dish.title}", with its own ingredients and steps, and name the recipe "${dish.title}". Leave out the ingredients and steps of the other dishes.`,
         ]
       : []),
     "NOTE: This is a video transcript, not webpage text. Extract the recipe from the spoken content. If amounts are not specified, estimate typical quantities for the dish type. If the spoken content names no preparation, return an empty steps list: never write a placeholder step saying the video shows no procedure.",

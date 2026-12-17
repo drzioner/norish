@@ -7,6 +7,7 @@
 import type { Job } from "bullmq";
 
 import type { RecipeImportJobData } from "@norish/queue/contracts/job-types";
+import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import { dashboardRecipe, findRecipeIdByUrlForAccount } from "@norish/db";
 import { listCategoryNamesForHousehold } from "@norish/db/repositories/categories";
 import { getDecryptedTokensByUserId } from "@norish/db/repositories/site-auth-tokens";
@@ -23,7 +24,7 @@ import { ErrorWithDetail } from "@norish/shared/lib/error-extensions";
 import { credentialSetsForUrl, rotateCredentialSet } from "@norish/shared/lib/site-auth-tokens";
 import { withTimeout } from "@norish/shared/lib/with-timeout";
 
-import { publishImported } from "../announce-import";
+import { publishCreatedDish, publishImported } from "../announce-import";
 import { RECIPE_IMPORT_PROCESSING_TIMEOUT_MS } from "../config";
 import {
   createWorker,
@@ -141,8 +142,15 @@ async function processImportJob(job: Job<RecipeImportJobData>): Promise<string> 
   });
 
   await reportStep(job, "saving");
+  // The first dish is the import's own recipe; a video's other dishes follow it below.
+  const dishes = parseResult.dishes ?? [{ recipeId, recipe: parseResult.recipe }];
+  const first = dishes[0];
+
+  if (!first) throw new Error("The import yielded no recipe");
+
+  const otherDishes = dishes.slice(1);
   // The Dish Colour is taken from the image the import just stored.
-  const created = await createImportedRecipe(recipeId, userId, householdId, parseResult.recipe);
+  const created = await createImportedRecipe(first.recipeId, userId, householdId, first.recipe);
   const createdId = created?.recipeId;
 
   if (!createdId) {
@@ -164,7 +172,42 @@ async function processImportJob(job: Job<RecipeImportJobData>): Promise<string> 
 
   await announceUsableRecipe(created, { userId, householdId });
 
+  // Each further dish is saved after the first, so its dish index follows the
+  // first and no dish of the video takes another's place under the URL.
+  for (const dish of otherDishes) {
+    await saveOtherDish(dish, url, userId, householdId);
+  }
+
   return createdId;
+}
+
+/**
+ * Save one more dish of a video as its own recipe. A dish that fails is logged and left out:
+ * the import's recipe and the dishes saved so far stand.
+ */
+async function saveOtherDish(
+  dish: { recipeId: string; recipe: FullRecipeInsertDTO },
+  url: string,
+  userId: string,
+  householdId: string
+): Promise<void> {
+  try {
+    const created = await createImportedRecipe(dish.recipeId, userId, householdId, dish.recipe);
+
+    if (!created) throw new Error("Failed to save a dish of the video");
+
+    const dashboardDto = await dashboardRecipe(created.recipeId);
+
+    if (dashboardDto) await publishCreatedDish(dashboardDto);
+
+    await announceUsableRecipe(created, { userId, householdId });
+
+    log.info({ url, recipeId: created.recipeId }, "Saved another dish of the video");
+  } catch (error) {
+    log.warn({ url, recipeId: dish.recipeId, err: error }, "Could not save a dish of the video");
+
+    await deleteUnstoredRecipeMedia([dish.recipeId]);
+  }
 }
 
 /**

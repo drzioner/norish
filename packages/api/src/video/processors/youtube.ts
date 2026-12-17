@@ -1,12 +1,10 @@
-import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
-import { extractRecipeFromVideo } from "@norish/api/video/normalizer";
+import { extractDishRecipesFromVideo } from "@norish/api/video/normalizer";
 import { downloadCaptions, parseVttFile } from "@norish/api/video/yt-dlp";
 import { transcribe } from "@norish/shared-server/ai/runtime/runtime";
 import { videoLogger as log } from "@norish/shared-server/logger";
 
-import type { VideoProcessorContext } from "../types";
+import type { VideoDishRecipe, VideoProcessorContext } from "../types";
 import { BaseVideoProcessor } from "../base-processor";
-import { hasCookingSteps } from "../cooking-steps";
 import { captionFailureAllowsTranscription } from "../errors";
 
 /**
@@ -16,7 +14,7 @@ import { captionFailureAllowsTranscription } from "../errors";
 export class YouTubeProcessor extends BaseVideoProcessor {
   readonly name = "YouTubeProcessor";
 
-  async process(context: VideoProcessorContext): Promise<FullRecipeInsertDTO> {
+  async process(context: VideoProcessorContext): Promise<VideoDishRecipe[]> {
     const { url, recipeId, tokens, householdCategories } = context;
 
     let audioPath: string | null = null;
@@ -57,7 +55,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
 
       // If we have substantial caption/description content, try extraction without audio
       const hasSubstantialContent = combinedCaptionAndDescription.length > 200;
-      let captionRecipe: FullRecipeInsertDTO | null = null;
+      let captionDishes: VideoDishRecipe[] | null = null;
 
       if (hasSubstantialContent) {
         log.info(
@@ -68,7 +66,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
         // A failed caption extraction is not terminal: the audio itself is
         // still there to transcribe.
         try {
-          const recipe = await extractRecipeFromVideo(
+          const dishes = await extractDishRecipesFromVideo(
             combinedCaptionAndDescription,
             metadata,
             recipeId,
@@ -76,17 +74,17 @@ export class YouTubeProcessor extends BaseVideoProcessor {
             householdCategories
           );
 
-          if (hasCookingSteps(recipe)) {
-            log.info({ url }, "Successfully extracted recipe from captions + description");
-            const savedVideo = videoPath
-              ? await this.saveVideo(videoPath, recipeId, metadata.duration)
-              : null;
+          if (this.isCompleteCaptionRead(dishes)) {
+            log.info(
+              { url, dishes: dishes.length },
+              "Successfully extracted recipes from captions + description"
+            );
 
-            return this.addVideoToRecipe(recipe, savedVideo);
+            return this.attachVideo(dishes, videoPath, metadata.duration);
           }
 
-          captionRecipe = recipe;
-          log.info({ url }, "Captions held no steps, transcribing for the method");
+          captionDishes = dishes;
+          log.info({ url }, "Captions held no steps for every dish, transcribing for the method");
         } catch (captionExtractionError) {
           if (!captionFailureAllowsTranscription(captionExtractionError)) {
             throw captionExtractionError;
@@ -100,7 +98,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
       }
 
       // Fall back to audio transcription
-      const recipe = await this.withTranscriptSteps(captionRecipe, async () => {
+      const dishes = await this.withTranscriptSteps(captionDishes, async () => {
         audioPath = await this.downloadAudio(url, tokens);
         log.info({ url }, "Starting audio transcription");
 
@@ -113,7 +111,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
           .filter(Boolean)
           .join("\n\n---\n\n");
 
-        return extractRecipeFromVideo(
+        return extractDishRecipesFromVideo(
           combinedTranscriptAndDescription,
           metadata,
           recipeId,
@@ -122,11 +120,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
         );
       });
 
-      const savedVideo = videoPath
-        ? await this.saveVideo(videoPath, recipeId, metadata.duration)
-        : null;
-
-      return this.addVideoToRecipe(recipe, savedVideo);
+      return this.attachVideo(dishes, videoPath, metadata.duration);
     } finally {
       await this.cleanup(audioPath, captionPath);
       if (videoPath?.includes("video-temp")) {

@@ -136,3 +136,29 @@ export const recipeExtractionSchema = z
   .strict();
 
 export type RecipeExtractionOutput = z.infer<typeof recipeExtractionSchema>;
+
+/**
+ * The dishes a video prepares, in the order it shows them. Each one gets its own recipe.
+ */
+export const videoDishListSchema = z
+  .object({
+    dishes: z
+      .array(
+        z
+          .object({
+            title: z
+              .string()
+              .describe(
+                "The dish's own title, from its main ingredient and preparation, in the video's language. Never the video's title, never a number."
+              ),
+          })
+          .strict()
+      )
+      .min(1)
+      .describe(
+        "One entry per dish the video prepares or assembles. A video with one dish lists one."
+      ),
+  })
+  .strict();
+
+export type VideoDishListOutput = z.infer<typeof videoDishListSchema>;

@@ -1,4 +1,3 @@
-import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
 import type { SiteAuthTokenDecryptedDto } from "@norish/shared/contracts/dto/site-auth-tokens";
 import {
   isAIEnabled,
@@ -6,6 +5,7 @@ import {
 } from "@norish/shared-server/config/server-config-loader";
 import { videoLogger as log } from "@norish/shared-server/logger";
 
+import type { VideoDishRecipe } from "./types";
 import { VideoProcessorFactory } from "./processor-factory";
 import { FacebookProcessor } from "./processors/facebook";
 import { GenericVideoProcessor } from "./processors/generic";
@@ -38,7 +38,7 @@ export async function processVideoRecipe(
   recipeId: string,
   tokens: SiteAuthTokenDecryptedDto[] | undefined,
   householdCategories: readonly string[]
-): Promise<FullRecipeInsertDTO> {
+): Promise<VideoDishRecipe[]> {
   // Checked separately so the error names the setting that is actually off,
   // rather than sending an administrator to the wrong one.
   if (!(await isAIEnabled())) {

@@ -47,10 +47,19 @@ export interface VideoProcessor {
   /**
    * Process a video URL and extract recipe data.
    */
-  process(context: VideoProcessorContext): Promise<FullRecipeInsertDTO>;
+  process(context: VideoProcessorContext): Promise<VideoDishRecipe[]>;
 }
 
 /**
  * Supported video platforms.
  */
 export type VideoPlatform = "instagram" | "facebook" | "youtube" | "generic";
+
+/**
+ * One recipe a video yields. A video that shows several dishes yields one per
+ * dish, each saved under its own recipe ID; the first is the import's own recipe.
+ */
+export interface VideoDishRecipe {
+  recipeId: string;
+  recipe: FullRecipeInsertDTO;
+}

@@ -159,7 +159,7 @@ describe("parseRecipeFromUrl import flow", () => {
     });
     mockAdaptRecipeScrapersResponse.mockResolvedValue(structuredRecipe);
     mockCollectIngredientStrings.mockReturnValue(["1 egg"]);
-    mockProcessVideoRecipe.mockResolvedValue(structuredRecipe);
+    mockProcessVideoRecipe.mockResolvedValue([{ recipeId: "recipe-1", recipe: structuredRecipe }]);
     mockExtractRecipeWithAI.mockResolvedValue(aiRecipe);
   });
 
@@ -172,7 +172,11 @@ describe("parseRecipeFromUrl import flow", () => {
       householdCategories: ["Breakfast", "Drinks"],
     });
 
-    expect(result).toEqual({ recipe: structuredRecipe, usedAI: true });
+    expect(result).toEqual({
+      recipe: structuredRecipe,
+      dishes: [{ recipeId: "recipe-1", recipe: structuredRecipe }],
+      usedAI: true,
+    });
     expect(mockProcessVideoRecipe).toHaveBeenCalledWith(
       "https://example.com/video",
       "recipe-1",

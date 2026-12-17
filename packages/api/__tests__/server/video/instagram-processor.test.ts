@@ -59,7 +59,9 @@ vi.mock("@norish/shared-server/ai/runtime/runtime", () => ({
   transcribe: boundary.transcribe,
 }));
 vi.mock("@norish/api/video/normalizer", () => ({
-  extractRecipeFromVideo: boundary.extractRecipeFromVideo,
+  extractDishRecipesFromVideo: async (...args: unknown[]) => [
+    { recipeId: String(args[2]), recipe: await boundary.extractRecipeFromVideo(...args) },
+  ],
 }));
 vi.mock("@norish/api/parser/recipe-extraction", () => ({
   extractRecipeWithAI: boundary.extractRecipeWithAI,
@@ -139,7 +141,7 @@ describe("a post yt-dlp reports a video stream for", () => {
     );
     boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
 
-    const result = await process();
+    const result = (await process())[0]!.recipe;
 
     expect(result.videos).toEqual([{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }]);
     expect(boundary.extractRecipeWithAI).not.toHaveBeenCalled();
@@ -165,7 +167,7 @@ describe("a post yt-dlp reports no video stream for", () => {
     );
     boundary.extractRecipeWithAI.mockResolvedValue(recipe());
 
-    const result = await process();
+    const result = (await process())[0]!.recipe;
 
     expect(result.name).toBe("Pasta");
     expect(boundary.validateVideoLength).not.toHaveBeenCalled();
@@ -206,7 +208,7 @@ describe("an Unclassified Post", () => {
     );
     boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
 
-    const result = await process();
+    const result = (await process())[0]!.recipe;
 
     expect(result.videos).toEqual([{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }]);
     expect(boundary.extractRecipeWithAI).not.toHaveBeenCalled();
@@ -221,7 +223,7 @@ describe("an Unclassified Post", () => {
     );
     boundary.extractRecipeWithAI.mockResolvedValue(recipe());
 
-    const result = await process();
+    const result = (await process())[0]!.recipe;
 
     expect(result.name).toBe("Pasta");
     expect(boundary.transcribe).not.toHaveBeenCalled();
@@ -237,7 +239,7 @@ describe("an Unclassified Post", () => {
     );
     boundary.extractRecipeWithAI.mockResolvedValue(recipe());
 
-    await expect(process()).resolves.toMatchObject({ name: "Pasta" });
+    await expect(process()).resolves.toMatchObject([{ recipe: { name: "Pasta" } }]);
   });
 
   it("fails the import when transcription fails", async () => {
@@ -285,7 +287,7 @@ describe("a caption extraction that fails (#645)", () => {
       .mockRejectedValueOnce(new AIResponseError("missing required fields"))
       .mockResolvedValueOnce(recipe());
 
-    await expect(process()).resolves.toMatchObject({ name: "Pasta" });
+    await expect(process()).resolves.toMatchObject([{ recipe: { name: "Pasta" } }]);
     expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
   });
 });
@@ -304,10 +306,14 @@ describe("a caption recipe without steps", () => {
       .mockResolvedValueOnce(steplessRecipe())
       .mockResolvedValueOnce(recipe());
 
-    await expect(process()).resolves.toMatchObject({
-      name: "Pasta",
-      videos: [{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }],
-    });
+    await expect(process()).resolves.toMatchObject([
+      {
+        recipe: {
+          name: "Pasta",
+          videos: [{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }],
+        },
+      },
+    ]);
     expect(boundary.transcribe).toHaveBeenCalledWith("/tmp/a.mp3");
   });
 
@@ -316,17 +322,21 @@ describe("a caption recipe without steps", () => {
       .mockResolvedValueOnce(steplessRecipe())
       .mockResolvedValueOnce({ name: "Spoken pasta", steps: [] } as FullRecipeInsertDTO);
 
-    await expect(process()).resolves.toMatchObject({ name: "Caption pasta" });
+    await expect(process()).resolves.toMatchObject([{ recipe: { name: "Caption pasta" } }]);
   });
 
   it("keeps the caption recipe when transcription fails", async () => {
     boundary.extractRecipeFromVideo.mockResolvedValueOnce(steplessRecipe());
     boundary.transcribe.mockRejectedValue(new Error("Transcription provider unreachable"));
 
-    await expect(process()).resolves.toMatchObject({
-      name: "Caption pasta",
-      videos: [{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }],
-    });
+    await expect(process()).resolves.toMatchObject([
+      {
+        recipe: {
+          name: "Caption pasta",
+          videos: [{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }],
+        },
+      },
+    ]);
   });
 });
 
@@ -354,7 +364,7 @@ describe("import triage with a Decision Model", () => {
     boundary.judgeRecipe.mockResolvedValue("yes");
     boundary.extractRecipeWithAI.mockResolvedValue(recipe());
 
-    const result = await process();
+    const result = (await process())[0]!.recipe;
 
     expect(result.name).toBe("Pasta");
     // Long enough by the Decision's word: the post is not rendered for more.
@@ -372,7 +382,7 @@ describe("import triage with a Decision Model", () => {
     boundary.judgeRecipe.mockResolvedValue("yes");
     boundary.extractRecipeFromVideo.mockResolvedValue(recipe());
 
-    const result = await process();
+    const result = (await process())[0]!.recipe;
 
     expect(result.videos).toEqual([{ video: "recipes/recipe-1/v.mp4", duration: 47, order: 0 }]);
     expect(boundary.extractRecipeFromVideo).toHaveBeenCalledWith(
@@ -439,7 +449,7 @@ describe("import triage with a Decision Model", () => {
     boundary.downloadVideoAudio.mockRejectedValue(new Error("no audio stream"));
     boundary.extractRecipeWithAI.mockResolvedValue(recipe());
 
-    const result = await process();
+    const result = (await process())[0]!.recipe;
 
     expect(result.name).toBe("Pasta");
     expect(boundary.judgeRecipe).toHaveBeenCalledTimes(1);
