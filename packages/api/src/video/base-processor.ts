@@ -10,9 +10,9 @@ import {
 } from "@norish/api/video/yt-dlp";
 import { videoLogger as log } from "@norish/shared-server/logger";
 import { convertToMp4, saveVideoFile } from "@norish/shared-server/media/storage";
-import { hasSteps } from "@norish/shared/lib/helpers";
 
 import type { VideoMetadata, VideoProcessor, VideoProcessorContext } from "./types";
+import { hasCookingSteps } from "./cooking-steps";
 
 /**
  * Saved video result with path and duration.
@@ -136,7 +136,7 @@ export abstract class BaseVideoProcessor implements VideoProcessor {
     try {
       const recipe = await fromTranscript();
 
-      return hasSteps(recipe) ? recipe : captionRecipe;
+      return hasCookingSteps(recipe) ? recipe : captionRecipe;
     } catch (err) {
       log.warn({ err }, "Transcription failed, keeping the caption recipe without steps");
 

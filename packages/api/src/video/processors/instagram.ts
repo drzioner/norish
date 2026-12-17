@@ -10,10 +10,10 @@ import { extractRecipeFromVideo } from "@norish/api/video/normalizer";
 import { transcribe } from "@norish/shared-server/ai/runtime/runtime";
 import { videoLogger as log } from "@norish/shared-server/logger";
 import { downloadImage } from "@norish/shared-server/media/storage";
-import { hasSteps } from "@norish/shared/lib/helpers";
 
 import type { VideoMetadata, VideoProcessorContext } from "../types";
 import { BaseVideoProcessor } from "../base-processor";
+import { hasCookingSteps } from "../cooking-steps";
 import { captionFailureAllowsTranscription, isMediaUnavailable } from "../errors";
 
 /** The page's description meta tag, with either attribute order. */
@@ -226,7 +226,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
             householdCategories
           );
 
-          if (hasSteps(recipe)) {
+          if (hasCookingSteps(recipe)) {
             log.info({ url }, "Successfully extracted recipe from description");
             const savedVideo = videoPath
               ? await this.saveVideo(videoPath, recipeId, metadata.duration)

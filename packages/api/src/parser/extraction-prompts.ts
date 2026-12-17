@@ -134,7 +134,7 @@ export function buildVideoExtractionSections(
           `VISUAL CONTENT (read from the frames; the transcript and description are authoritative for amounts):\n${visualContent}`,
         ]
       : []),
-    "NOTE: This is a video transcript, not webpage text. Extract the recipe from the spoken content. If amounts are not specified, estimate typical quantities for the dish type.",
+    "NOTE: This is a video transcript, not webpage text. Extract the recipe from the spoken content. If amounts are not specified, estimate typical quantities for the dish type. If the spoken content names no preparation, return an empty steps list: never write a placeholder step saying the video shows no procedure.",
     householdCategoriesSection(categories),
   ];
 }

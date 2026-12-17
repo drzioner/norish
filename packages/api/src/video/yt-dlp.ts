@@ -17,6 +17,7 @@ import { videoLogger as log } from "@norish/shared-server/logger";
 import { getFfmpegPath } from "@norish/shared-server/media/ffmpeg";
 
 import type { VideoMetadata, VideoStream } from "./types";
+import { captionTrackPattern } from "./caption-language";
 import { MediaUnavailableError } from "./errors";
 
 /** A file name no other download picks, under `prefix`. */
@@ -825,7 +826,7 @@ export async function downloadCaptions(
       "--write-auto-sub", // Download auto-generated subtitles
       "--skip-download", // Don't download the video itself
       "--sub-langs",
-      resolvedSubLang, // Use detected original language (fixes yt-dlp#13831)
+      captionTrackPattern(resolvedSubLang), // Base language: "es-US" also matches "es" tracks
       "--convert-subs",
       "vtt", // Convert to VTT format
       "-o",

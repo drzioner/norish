@@ -3,10 +3,10 @@ import { extractRecipeFromVideo } from "@norish/api/video/normalizer";
 import { downloadCaptions, parseVttFile } from "@norish/api/video/yt-dlp";
 import { transcribe } from "@norish/shared-server/ai/runtime/runtime";
 import { videoLogger as log } from "@norish/shared-server/logger";
-import { hasSteps } from "@norish/shared/lib/helpers";
 
 import type { VideoProcessorContext } from "../types";
 import { BaseVideoProcessor } from "../base-processor";
+import { hasCookingSteps } from "../cooking-steps";
 import { captionFailureAllowsTranscription } from "../errors";
 
 /**
@@ -76,7 +76,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
             householdCategories
           );
 
-          if (hasSteps(recipe)) {
+          if (hasCookingSteps(recipe)) {
             log.info({ url }, "Successfully extracted recipe from captions + description");
             const savedVideo = videoPath
               ? await this.saveVideo(videoPath, recipeId, metadata.duration)
