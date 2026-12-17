@@ -80,7 +80,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
               "Successfully extracted recipes from captions + description"
             );
 
-            return this.attachVideo(dishes, videoPath, metadata.duration);
+            return await this.attachVideo(dishes, videoPath, metadata.duration);
           }
 
           captionDishes = dishes;
@@ -120,7 +120,7 @@ export class YouTubeProcessor extends BaseVideoProcessor {
         );
       });
 
-      return this.attachVideo(dishes, videoPath, metadata.duration);
+      return await this.attachVideo(dishes, videoPath, metadata.duration);
     } finally {
       await this.cleanup(audioPath, captionPath);
       if (videoPath?.includes("video-temp")) {

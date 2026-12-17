@@ -8,9 +8,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FullRecipeInsertDTO } from "@norish/shared/contracts/dto/recipe";
+import { cleanupFile } from "@norish/api/video/cleanup";
 import { YouTubeProcessor } from "@norish/api/video/processors/youtube";
 import { AIProviderError, AIResponseError } from "@norish/shared-server/ai/runtime/errors";
-import { saveVideoFile } from "@norish/shared-server/media/storage";
+import { convertToMp4, saveVideoFile } from "@norish/shared-server/media/storage";
 
 const boundary = vi.hoisted(() => ({
   getVideoMetadata: vi.fn(),
@@ -137,5 +138,45 @@ describe("a video that shows several dishes", () => {
     expect(saveVideoFile).toHaveBeenCalledWith("/tmp/v.mp4", "recipe-1", 47);
     expect(saveVideoFile).toHaveBeenCalledWith("/tmp/v.mp4", "recipe-2", 47);
     expect(boundary.transcribe).not.toHaveBeenCalled();
+  });
+
+  it("removes the downloaded video only after every dish has its copy", async () => {
+    const temporaryVideo = "/app/uploads/video-temp/video-1.mp4";
+    const events: string[] = [];
+    const dish = (recipeId: string, name: string) => ({
+      recipeId,
+      recipe: {
+        name,
+        steps: [{ step: `Cook the ${name}.`, systemUsed: "metric", order: 1 }],
+      } as unknown as FullRecipeInsertDTO,
+    });
+
+    vi.mocked(convertToMp4).mockResolvedValueOnce({
+      filePath: temporaryVideo,
+      converted: false,
+      method: "original",
+    });
+    vi.mocked(saveVideoFile)
+      .mockImplementationOnce(async (_path, recipeId) => {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+        events.push(`saved ${recipeId}`);
+
+        return { video: `recipes/${recipeId}/v.mp4`, duration: 47 };
+      })
+      .mockImplementationOnce(async (_path, recipeId) => {
+        events.push(`saved ${recipeId}`);
+
+        return { video: `recipes/${recipeId}/v.mp4`, duration: 47 };
+      });
+    vi.mocked(cleanupFile).mockImplementationOnce(async (filePath) => {
+      events.push(`removed ${filePath}`);
+    });
+    boundary.extractDishRecipesFromVideo.mockResolvedValueOnce([
+      dish("recipe-1", "Rice"),
+      dish("recipe-2", "Salad"),
+    ]);
+
+    await process();
+    expect(events).toEqual(["saved recipe-1", "saved recipe-2", `removed ${temporaryVideo}`]);
   });
 });

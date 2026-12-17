@@ -230,7 +230,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
               "Successfully extracted recipes from description"
             );
 
-            return this.attachVideo(dishes, videoPath, metadata.duration);
+            return await this.attachVideo(dishes, videoPath, metadata.duration);
           }
 
           captionDishes = dishes;
@@ -295,7 +295,7 @@ export class InstagramProcessor extends BaseVideoProcessor {
         );
       });
 
-      return this.attachVideo(dishes, videoPath, metadata.duration);
+      return await this.attachVideo(dishes, videoPath, metadata.duration);
     } finally {
       await this.cleanup(audioPath);
       if (videoPath?.includes("video-temp")) {
