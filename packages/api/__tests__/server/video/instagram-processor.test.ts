@@ -53,6 +53,7 @@ vi.mock("@norish/shared-server/media/storage", () => ({
   convertToMp4: boundary.convertToMp4,
   saveVideoFile: boundary.saveVideoFile,
   downloadImage: boundary.downloadImage,
+  deleteRecipeImagesDir: vi.fn(),
 }));
 
 vi.mock("@norish/shared-server/ai/runtime/runtime", () => ({

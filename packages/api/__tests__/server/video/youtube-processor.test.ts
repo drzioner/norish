@@ -32,6 +32,7 @@ vi.mock("@norish/api/video/yt-dlp", () => ({
 vi.mock("@norish/shared-server/media/storage", () => ({
   convertToMp4: vi.fn().mockResolvedValue({ filePath: "/tmp/v.mp4", converted: false }),
   saveVideoFile: vi.fn().mockResolvedValue({ video: "recipes/recipe-1/v.mp4", duration: 47 }),
+  deleteRecipeImagesDir: vi.fn(),
 }));
 
 vi.mock("@norish/shared-server/ai/runtime/runtime", () => ({ transcribe: boundary.transcribe }));

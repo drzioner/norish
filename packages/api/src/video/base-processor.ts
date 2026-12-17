@@ -9,7 +9,11 @@ import {
   validateVideoLength,
 } from "@norish/api/video/yt-dlp";
 import { videoLogger as log } from "@norish/shared-server/logger";
-import { convertToMp4, saveVideoFile } from "@norish/shared-server/media/storage";
+import {
+  convertToMp4,
+  deleteRecipeImagesDir,
+  saveVideoFile,
+} from "@norish/shared-server/media/storage";
 
 import type {
   VideoDishRecipe,
@@ -149,11 +153,34 @@ export abstract class BaseVideoProcessor implements VideoProcessor {
     try {
       const dishes = await fromTranscript();
 
-      return someDishHasCookingSteps(dishes) ? dishes : captionDishes;
+      if (someDishHasCookingSteps(dishes)) {
+        await this.discardDishMedia(captionDishes, dishes);
+
+        return dishes;
+      }
+
+      await this.discardDishMedia(dishes, captionDishes);
+
+      return captionDishes;
     } catch (err) {
       log.warn({ err }, "Transcription failed, keeping the caption recipe without steps");
 
       return captionDishes;
+    }
+  }
+
+  /**
+   * Remove the stored media of dishes that are not kept. A recipe ID the kept dishes
+   * use stays, since the import's own recipe ID is shared by the first dish of each read.
+   */
+  private async discardDishMedia(
+    discarded: readonly VideoDishRecipe[],
+    kept: readonly VideoDishRecipe[]
+  ): Promise<void> {
+    const keptIds = new Set(kept.map((dish) => dish.recipeId));
+
+    for (const dish of discarded) {
+      if (!keptIds.has(dish.recipeId)) await deleteRecipeImagesDir(dish.recipeId);
     }
   }
 

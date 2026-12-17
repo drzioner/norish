@@ -31,6 +31,7 @@ vi.mock("@norish/api/video/yt-dlp", () => ({
 vi.mock("@norish/shared-server/media/storage", () => ({
   convertToMp4: vi.fn().mockResolvedValue({ filePath: "/tmp/v.mp4", converted: false }),
   saveVideoFile: vi.fn().mockResolvedValue({ video: "recipes/recipe-1/v.mp4", duration: 15 }),
+  deleteRecipeImagesDir: vi.fn(),
 }));
 
 vi.mock("@norish/shared-server/ai/runtime/runtime", () => ({ transcribe: boundary.transcribe }));
@@ -90,7 +91,12 @@ describe("a video without speech", () => {
 
   it("extracts from the description alone", async () => {
     await expect(process()).resolves.toMatchObject([
-      { recipe: { name: "Garlic bread", videos: [{ video: "recipes/recipe-1/v.mp4", duration: 15, order: 0 }] } },
+      {
+        recipe: {
+          name: "Garlic bread",
+          videos: [{ video: "recipes/recipe-1/v.mp4", duration: 15, order: 0 }],
+        },
+      },
     ]);
     expect(boundary.extractRecipeFromVideo.mock.calls[0]![0]).toBe(DESCRIPTION);
   });

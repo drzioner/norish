@@ -150,7 +150,17 @@ async function processImportJob(job: Job<RecipeImportJobData>): Promise<string> 
 
   const otherDishes = dishes.slice(1);
   // The Dish Colour is taken from the image the import just stored.
-  const created = await createImportedRecipe(first.recipeId, userId, householdId, first.recipe);
+  const created = await createImportedRecipe(
+    first.recipeId,
+    userId,
+    householdId,
+    first.recipe
+  ).catch(async (error: unknown) => {
+    // No dish of the video is stored, so the media of every one of them goes.
+    await deleteUnstoredRecipeMedia(dishes.map((dish) => dish.recipeId));
+
+    throw error;
+  });
   const createdId = created?.recipeId;
 
   if (!createdId) {

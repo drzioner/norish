@@ -31,6 +31,7 @@ vi.mock("@norish/shared-server/ai/enrichment/verification", () => ({
 }));
 vi.mock("@norish/shared-server/media/storage", () => ({
   downloadImage: vi.fn().mockResolvedValue("recipes/recipe/image.jpg"),
+  deleteRecipeImagesDir: vi.fn(),
 }));
 vi.mock("@norish/shared-server/logger", () => {
   const logger = { info: vi.fn(), debug: vi.fn(), warn: vi.fn(), error: vi.fn() };

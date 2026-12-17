@@ -14,7 +14,7 @@ import { asDecisionState, shadowScore } from "@norish/shared-server/ai/enrichmen
 import { AIResponseError } from "@norish/shared-server/ai/runtime/errors";
 import { generateStructured } from "@norish/shared-server/ai/runtime/runtime";
 import { videoLogger } from "@norish/shared-server/logger";
-import { downloadImage } from "@norish/shared-server/media/storage";
+import { deleteRecipeImagesDir, downloadImage } from "@norish/shared-server/media/storage";
 
 import type { VideoDishRecipe, VideoMetadata } from "./types";
 import { withoutPlaceholderSteps } from "./cooking-steps";
@@ -226,6 +226,8 @@ export async function extractDishRecipesFromVideo(
       });
     } catch (error) {
       lastError = error;
+      // The dish stores nothing, but its thumbnail may already be downloaded.
+      await deleteRecipeImagesDir(dishRecipeId);
       videoLogger.warn(
         { url, dish: title, err: error },
         "Dish extraction failed, the other dishes are kept"
