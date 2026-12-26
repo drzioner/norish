@@ -37,6 +37,43 @@ Si la lectura falla, la importación sigue con la transcripción y la descripci�
 - `pnpm typecheck`: sin errores.
 - `pnpm lint`: sin errores.
 
+## Imagen sin shell ni gestor de paquetes (rama `homelab/distroless-runtime`)
+
+Regla `IMG-01` de `~/.agents/standards/code/container-images.md`. La etapa final es `FROM scratch`:
+
+- Una etapa `rootfs` instala con `apk --root` solo las bibliotecas que hacen falta (ffmpeg y compañía) en
+  un directorio vacío. `fontconfig` arrastra busybox por su script de instalación: se borra después, con sus
+  enlaces y sus registros. La base de datos de `apk` se queda para que `trivy` siga viendo los paquetes.
+  La construcción falla si queda `sh`, `ash`, `bash`, `busybox`, `apk` o `su-exec`, o si `node`,
+  `ffmpeg` o `ffprobe` no arrancan.
+- Sin `apk`, `su-exec` ni `docker/entrypoint.sh` (borrado). El contenedor arranca directamente como
+  `1000:1000` (`USER`).
+- `HEALTHCHECK` en forma de lista.
+- `getFfmpegPath()` recorre `PATH` en vez de ejecutar `which`, que necesitaba `/bin/sh`: sin este cambio,
+  la importación de vídeo dejaba de encontrar ffmpeg.
+- Imágenes base (`node`, `alpine`, `uv`, sintaxis de BuildKit) fijadas por digest. Ya no hay
+  `apk upgrade` en el runtime: las bibliotecas se instalan nuevas en cada construcción. Al actualizar,
+  cambiar etiqueta y digest a la vez.
+
+Consecuencias:
+
+- **El healthcheck del compose** no puede ser `CMD-SHELL`: tiene que ser `CMD` con `node` (esa forma sirve
+  también para la imagen anterior y la oficial).
+- **Subidas:** nada corrige ya la propiedad de `/app/uploads` al arrancar. El volumen `norish_uploads` existente
+  ya es de `1000` (lo dejaba así el entrypoint); el script de despliegue lo comprueba y corrige una vez. Un
+  volumen nuevo hereda el dueño de la imagen. Un montaje de carpeta del host o una restauración como `root`
+  necesitan `chown -R 1000:1000` a mano.
+- **Diagnóstico:** `docker compose exec app sh` ya no funciona. Usar `docker compose exec app node -e ...`,
+  `docker compose logs app` o `docker debug`.
+- `tooling/demo/reset.sh` (instancia de demostración de upstream) usa `--entrypoint sh` y no sirve con esta
+  imagen; en el homelab no se usa.
+
+Construir, probar aislada y desplegar (propietario): `~/scratch/owner/norish.sh`.
+
+**Revertir:** en `~/homelab/norish/.env`, volver a poner en `NORISH_IMAGE=` el ID anterior (la imagen de
+`homelab/optimized-0.28.0`) y `docker compose up -d --no-deps app`. La imagen anterior arranca como `root`
+con su entrypoint y usa los `cap_add` que siguen en el compose: no quitarlos mientras sea la vuelta atrás.
+
 ## Construir la imagen (en dr-server, una sola vez y de noche)
 
 ```bash

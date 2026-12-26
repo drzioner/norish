@@ -1,13 +1,14 @@
-# syntax=docker/dockerfile:1.26
+# syntax=docker/dockerfile:1.26@sha256:ecfaec9ed6d810b56388c508f4121597bfbba70d41a6dfeee4d8cad5f295fc32
 
-# The runtime stage is this Alpine with the node binary alone, so the pair moves together.
-ARG NODE_VERSION=26.13.1
-ARG ALPINE_VERSION=3.24
+# The runtime takes the node binary of this image onto an Alpine root of the same release, so the
+# pair moves together. The digest wins over the tag: change both at once.
+ARG NODE_IMAGE=node:26.13.1-alpine3.24@sha256:6bd9ab43c0ec0190ca7b2d193906cb8b7edf6e7f4afa43ddeccd6452710bffb5
+ARG ALPINE_IMAGE=alpine:3.24@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
 
 ##############################
 # Base image for the build stages
 ##############################
-FROM node:${NODE_VERSION}-alpine${ALPINE_VERSION} AS base
+FROM ${NODE_IMAGE} AS base
 
 # Security: upgrade all packages to latest versions to fix CVEs
 RUN apk upgrade --no-cache && \
@@ -30,7 +31,7 @@ RUN --mount=type=bind,source=package.json,target=/tmp/package.json \
 # inside node_modules.
 ENV PNPM_CONFIG_STORE_DIR=/root/.local/share/pnpm/store
 
-COPY --from=ghcr.io/astral-sh/uv:0.13.9 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d /uv /uvx /bin/
 
 ENV UV_LINK_MODE=copy \
   UV_PYTHON_DOWNLOADS=0 \
@@ -91,7 +92,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
   # Wheels ship their native libraries with debug info (curl_cffi's is 39 MB, 6 MB without).
   apk add --no-cache binutils && \
   find /app/apps/parser-api/.venv/lib -type f \( -name '*.so' -o -name '*.so.*' \) \
-  -exec strip --strip-unneeded {} +
+  -exec strip --strip-unneeded {} + && \
+  # The runtime has no shell, so the entry point yt-dlp is started through must name the venv's
+  # Python itself (uv writes a /bin/sh trampoline for some paths).
+  head -n 1 /app/apps/parser-api/.venv/bin/yt-dlp | grep -q '^#!/app/apps/parser-api/.venv/bin/python'
 
 # What the parser and yt-dlp never load from their static Python: libpython, Tk, IDLE, pip, headers,
 # build config, the REPL, pydoc topics, unittest, profilers, turtle; binaries lose symbol tables.
@@ -244,27 +248,74 @@ RUN cd apps/web && node /app/docker/compile-workspace.mjs \
   /app/deploy/node_modules/.pnpm/*/node_modules/@norish/* /app/apps/web/server
 
 ##############################
-# Runtime stage (minimal, no pnpm)
+# Runtime root filesystem, without shell or package manager
 ##############################
-# Plain Alpine plus the node binary: removing npm and Node's headers from the node image
-# in a later layer would leave them in its base layer.
-FROM alpine:${ALPINE_VERSION} AS runtime
+# Alpine installs the runtime libraries into an empty directory, so nothing of this stage's own
+# system reaches the image. The node binary comes over alone, without npm or headers.
+FROM ${ALPINE_IMAGE} AS rootfs
+
+ARG UID=1000
+ARG GID=1000
+
+# Node links libstdc++, libgcc and libatomic. ffmpeg depends on fontconfig, whose install script
+# needs /bin/sh, so apk brings busybox into the new root; the next step takes it out again.
+RUN apk add --root /rootfs --initdb --no-cache \
+  --keys-dir /etc/apk/keys --repositories-file /etc/apk/repositories \
+  musl alpine-baselayout-data alpine-release ca-certificates-bundle gcompat \
+  libstdc++ libgcc libatomic ffmpeg
+
+COPY --from=base /usr/local/bin/node /rootfs/usr/local/bin/node
+
+# Remove busybox: its files, the applet links its install script made, and its records. The rest
+# of the package database stays, so scanners keep seeing every library; the install scripts and
+# triggers beside it are shell scripts nothing can run.
+RUN set -eu; \
+  db=$(find /rootfs -type f -path '*/apk/db/installed'); \
+  awk '/^P:/ { drop = ($0 == "P:busybox" || $0 == "P:busybox-binsh") } \
+  /^F:/ { directory = substr($0, 3) } \
+  drop && /^R:/ { print "/rootfs/" directory "/" substr($0, 3) }' "$db" \
+  | while IFS= read -r file; do rm -f "$file"; done; \
+  find /rootfs -type l | while IFS= read -r link; do \
+  case "$(readlink "$link")" in busybox | */busybox) rm "$link" ;; esac; \
+  done; \
+  awk 'BEGIN { RS = ""; ORS = "\n\n" } !/\nP:busybox(-binsh)?\n/' "$db" > "$db.kept"; \
+  mv "$db.kept" "$db"; \
+  rm -rf "${db%/*}"/scripts.tar* "${db%/*}/triggers" /rootfs/var/cache/apk/* /rootfs/dev/* /rootfs/tmp/*
+
+# The user the server runs as, its home, the uploads folder a new volume copies its owner from,
+# and /app/bin/yt-dlp, the parser venv's entry point (its yt-dlp group).
+RUN set -eu; \
+  echo "node:x:${UID}:${GID}:node:/home/node:/sbin/nologin" >> /rootfs/etc/passwd; \
+  echo "node:x:${GID}:" >> /rootfs/etc/group; \
+  mkdir -p /rootfs/home/node /rootfs/app/uploads /rootfs/app/bin /rootfs/tmp; \
+  chmod 1777 /rootfs/tmp; \
+  ln -s /app/apps/parser-api/.venv/bin/yt-dlp /rootfs/app/bin/yt-dlp
+
+# The build fails if a shell or a package manager is left, or a binary misses a library.
+RUN set -eu; \
+  left=$(find /rootfs ! -type d \( -name sh -o -name ash -o -name bash -o -name dash \
+  -o -name zsh -o -name busybox -o -name apk -o -name su-exec \)); \
+  if [ -n "$left" ]; then echo "shell or package manager left: $left" >&2; exit 1; fi; \
+  chroot /rootfs /usr/local/bin/node --version; \
+  chroot /rootfs /usr/bin/ffmpeg -hide_banner -version; \
+  chroot /rootfs /usr/bin/ffprobe -hide_banner -version
+
+##############################
+# Runtime stage (no shell, no package manager)
+##############################
+FROM scratch AS runtime
 
 LABEL org.opencontainers.image.source="https://github.com/norish-recipes/norish"
 
-COPY --from=base /usr/local/bin/node /usr/local/bin/node
+ARG UID=1000
+ARG GID=1000
 
-# Security: upgrade all packages to latest versions to fix CVEs. Node links libstdc++,
-# libgcc and libatomic; the node user is UID/GID 1000, as in the node image.
-RUN apk upgrade --no-cache && \
-  apk add --no-cache ca-certificates libc6-compat libstdc++ libgcc libatomic ffmpeg su-exec && \
-  addgroup -g 1000 node && \
-  adduser -u 1000 -G node -s /bin/sh -D node && \
-  rm -rf /var/cache/apk/* /tmp/*
+COPY --from=rootfs /rootfs/ /
 
 WORKDIR /app
 
-ENV NODE_ENV=production \
+ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+  NODE_ENV=production \
   NEXT_TELEMETRY_DISABLED=1 \
   SKIP_ENV_VALIDATION=0 \
   PORT=3000 \
@@ -272,17 +323,6 @@ ENV NODE_ENV=production \
 
 ARG NEXT_PUBLIC_BASE_PATH=""
 ENV NEXT_PUBLIC_BASE_PATH=${NEXT_PUBLIC_BASE_PATH}
-
-# Use non-root user for runtime.
-# The stage above creates user 'node' with UID/GID 1000.
-# For custom UID/GID, create a new user; otherwise reuse 'node'.
-ARG UID=1000
-ARG GID=1000
-
-RUN if [ "${UID}" != "1000" ] || [ "${GID}" != "1000" ]; then \
-  addgroup -g ${GID} -S norishapp 2>/dev/null; \
-  adduser -u ${UID} -S norish -G $(getent group ${GID} | cut -d: -f1) 2>/dev/null; \
-  fi
 
 # --- Minimal Next.js runtime files for the custom server ---
 # The custom server runs from source, so only the built `.next` output comes
@@ -311,27 +351,21 @@ COPY --chown=${UID}:${GID} docker/compiled-workspace-hooks.mjs ./compiled-worksp
 # packages/<dir>/src (AI prompts, migrations, the icon set).
 COPY --from=build --chown=${UID}:${GID} /app/runtime-packages/ ./packages/
 
-# Uploads' subdirectories (recipes/, avatars/, video-temp/) are created on demand;
-# /app/bin/yt-dlp is the parser venv's entry point (its yt-dlp group).
-RUN mkdir -p /app/uploads /app/bin && \
-  chown -R ${UID}:${GID} /app/uploads /app/bin && \
-  ln -s /app/apps/parser-api/.venv/bin/yt-dlp /app/bin/yt-dlp
+# The folders the server writes to belong to its user. Uploads' subdirectories (recipes/,
+# avatars/, video-temp/) are created on demand.
+COPY --from=rootfs --chown=${UID}:${GID} /rootfs/home/node/ /home/node/
+COPY --from=rootfs --chown=${UID}:${GID} /rootfs/app/uploads/ /app/uploads/
+COPY --from=rootfs --chown=${UID}:${GID} /rootfs/app/bin/ /app/bin/
 
-# The container starts as root only so the entrypoint can hand the uploads
-# folder to this user; the server itself runs as it.
-ENV NORISH_UID=${UID} \
-  NORISH_GID=${GID}
-
-COPY --chmod=755 docker/entrypoint.sh /usr/local/bin/norish-entrypoint
+# Nothing runs as root: a bind-mounted uploads folder must already belong to this user.
+USER ${UID}:${GID}
 
 EXPOSE 3000
 
 VOLUME ["/app/uploads"]
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD node -e "require('http').get('http://localhost:3000' + (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/v1/health/live', r => process.exit(r.statusCode===200?0:1))" || exit 1
-
-ENTRYPOINT ["norish-entrypoint"]
+  CMD ["/usr/local/bin/node", "-e", "require('http').get('http://localhost:3000' + (process.env.NEXT_PUBLIC_BASE_PATH || '') + '/api/v1/health/live', r => process.exit(r.statusCode===200?0:1))"]
 
 # Run directly with node; the custom server starts the embedded parser API when needed.
 # A small young generation: loading the server's modules grows it, and its RSS is never given back.
