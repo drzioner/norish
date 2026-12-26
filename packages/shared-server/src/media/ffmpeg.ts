@@ -1,9 +1,27 @@
-import { execSync } from "node:child_process";
 import fsSync from "node:fs";
 import path from "node:path";
 
-import { childEnv } from "@norish/shared-server/lib/child-env";
 import { videoLogger as log } from "@norish/shared-server/logger";
+
+function isExecutableFile(candidate: string): boolean {
+  try {
+    fsSync.accessSync(candidate, fsSync.constants.X_OK);
+
+    return fsSync.statSync(candidate).isFile();
+  } catch (_err) {
+    // Missing or not runnable: a later PATH entry may hold it
+    return false;
+  }
+}
+
+// PATH is walked here, not with `which`: the production image has no shell to run it.
+function findOnPath(name: string): string | undefined {
+  return (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .filter(Boolean)
+    .map((directory) => path.join(directory, name))
+    .find(isExecutableFile);
+}
 
 // Resolve ffmpeg path at runtime
 // In production (Docker), uses system ffmpeg from Alpine packages
@@ -12,17 +30,12 @@ export function getFfmpegPath(): string | null {
   const binaryName = process.platform === "win32" ? "ffmpeg.exe" : "ffmpeg";
 
   // Method 1: Check if system ffmpeg is available (production Docker)
-  try {
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- finding ffmpeg on PATH is the point of this lookup
-    const systemPath = execSync("which ffmpeg", { encoding: "utf8", env: childEnv() }).trim();
+  const systemPath = findOnPath(binaryName);
 
-    if (systemPath && fsSync.existsSync(systemPath)) {
-      log.debug({ ffmpegPath: systemPath }, "Found system ffmpeg");
+  if (systemPath) {
+    log.debug({ ffmpegPath: systemPath }, "Found system ffmpeg");
 
-      return systemPath;
-    }
-  } catch (_err) {
-    // System ffmpeg not found, try npm package
+    return systemPath;
   }
 
   // Method 2: Check standard node_modules location (development)
