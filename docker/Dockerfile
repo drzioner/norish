@@ -289,7 +289,8 @@ RUN set -eu; \
   echo "node:x:${GID}:" >> /rootfs/etc/group; \
   mkdir -p /rootfs/home/node /rootfs/app/uploads /rootfs/app/bin /rootfs/tmp; \
   chmod 1777 /rootfs/tmp; \
-  ln -s /app/apps/parser-api/.venv/bin/yt-dlp /rootfs/app/bin/yt-dlp
+  ln -s /app/apps/parser-api/.venv/bin/yt-dlp /rootfs/app/bin/yt-dlp; \
+  chown -h "${UID}:${GID}" /rootfs/home/node /rootfs/app/uploads /rootfs/app/bin /rootfs/app/bin/yt-dlp
 
 # The build fails if a shell or a package manager is left, or a binary misses a library.
 RUN set -eu; \
@@ -310,6 +311,8 @@ LABEL org.opencontainers.image.source="https://github.com/norish-recipes/norish"
 ARG UID=1000
 ARG GID=1000
 
+# Brings the folders the server writes to with their owner, set in the rootfs stage: a later COPY
+# would not change the owner of a folder that already exists.
 COPY --from=rootfs /rootfs/ /
 
 WORKDIR /app
@@ -350,12 +353,6 @@ COPY --chown=${UID}:${GID} docker/compiled-workspace-hooks.mjs ./compiled-worksp
 # The code runs from node_modules; the links serve the data files read from
 # packages/<dir>/src (AI prompts, migrations, the icon set).
 COPY --from=build --chown=${UID}:${GID} /app/runtime-packages/ ./packages/
-
-# The folders the server writes to belong to its user. Uploads' subdirectories (recipes/,
-# avatars/, video-temp/) are created on demand.
-COPY --from=rootfs --chown=${UID}:${GID} /rootfs/home/node/ /home/node/
-COPY --from=rootfs --chown=${UID}:${GID} /rootfs/app/uploads/ /app/uploads/
-COPY --from=rootfs --chown=${UID}:${GID} /rootfs/app/bin/ /app/bin/
 
 # Nothing runs as root: a bind-mounted uploads folder must already belong to this user.
 USER ${UID}:${GID}
