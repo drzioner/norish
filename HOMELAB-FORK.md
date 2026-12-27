@@ -40,7 +40,7 @@ Si la lectura falla, la importación sigue con la transcripción y la descripci�
 - `pnpm typecheck`: sin errores.
 - `pnpm lint`: sin errores.
 
-## Imagen sin shell ni gestor de paquetes (rama `build/homelab-fork`, antes `homelab/distroless-runtime`)
+## Imagen sin shell ni gestor de paquetes (en `main`; antes en `homelab/distroless-runtime`, luego `build/homelab-fork`)
 
 Regla `IMG-01` de `~/.agents/standards/code/container-images.md`. La etapa final es `FROM scratch`:
 
@@ -74,7 +74,7 @@ Consecuencias:
 Construir, probar aislada y desplegar (propietario): `~/scratch/owner/norish.sh`.
 
 **Revertir:** en `~/homelab/norish/.env`, volver a poner en `NORISH_IMAGE=` el ID anterior (la imagen de
-`build/homelab-fork`, antes `homelab/optimized-0.28.0`) y `docker compose up -d --no-deps app`. La imagen anterior arranca como `root`
+`main` antes de la fusión, `build/homelab-fork` y `homelab/optimized-0.28.0` en la historia) y `docker compose up -d --no-deps app`. La imagen anterior arranca como `root`
 con su entrypoint y usa los `cap_add` que siguen en el compose: no quitarlos mientras sea la vuelta atrás.
 
 ## Construir la imagen (en dr-server, una sola vez y de noche)
