@@ -6,12 +6,11 @@
  * Valkey trims a stream approximately, a whole node of entries (100 by
  * default) at a time, so "at the cap" means within one node of it.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { Queue } from "bullmq";
 import Valkey from "ioredis";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 
 import { QUEUE_NAMES } from "../../src/queue-names";
 import { closeAllQueues, EVENTS_MAX_LEN, getQueues, initializeQueues } from "../../src/registry";
@@ -31,7 +30,7 @@ vi.mock("@norish/db/repositories/server-config", () => ({ getConfig: async () =>
 const STREAM_NODE = 100;
 const EVENTS = `bull:${QUEUE_NAMES.RECIPE_IMPORT}:events`;
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let valkey: Valkey;
 
 beforeAll(async () => {

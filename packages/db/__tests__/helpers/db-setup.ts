@@ -63,17 +63,48 @@ async function waitForDatabaseConnectionsToDrain(
   return (await countDatabaseConnections(client, testDbName)) === 0;
 }
 
-/**
- * Get or create PostgreSQL connection details
- * Always uses testcontainers to spin up PostgreSQL in Docker
- */
-async function getPostgresConnection(): Promise<{
+interface PostgresConnection {
   user: string;
   password: string;
   host: string;
   port: number;
   database: string;
-}> {
+}
+
+/**
+ * Connection details of a PostgreSQL the tests did not start. NORISH_TEST_POSTGRES_URL,
+ * when set, replaces the Docker container, so the suites run on a machine without Docker.
+ * The role must be able to create and drop databases: the suites do that per file.
+ */
+function externalPostgresConnection(): PostgresConnection | null {
+  const raw = process.env.NORISH_TEST_POSTGRES_URL;
+
+  if (!raw) return null;
+
+  const url = new URL(raw);
+
+  if (url.protocol !== "postgresql:") {
+    throw new Error("NORISH_TEST_POSTGRES_URL must start with postgresql://");
+  }
+
+  return {
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+    host: url.hostname,
+    port: url.port ? Number(url.port) : 5432,
+    database: decodeURIComponent(url.pathname.slice(1)),
+  };
+}
+
+/**
+ * Get or create PostgreSQL connection details.
+ * Uses NORISH_TEST_POSTGRES_URL when it is set; otherwise starts a container with testcontainers.
+ */
+async function getPostgresConnection(): Promise<PostgresConnection> {
+  const external = externalPostgresConnection();
+
+  if (external) return external;
+
   // Start a PostgreSQL container if not already running
   if (!_container) {
     _containerPromise ??= startPostgresContainer();

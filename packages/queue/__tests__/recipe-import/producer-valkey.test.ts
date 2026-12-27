@@ -4,13 +4,12 @@
  * it is in flight, scoped by the view policy, and a new import once the first
  * has finished, whatever the job history keeps.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { Queue, Worker } from "bullmq";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import type { PermissionLevel } from "@norish/config/zod/server-config";
 import type { RecipeImportJobData } from "@norish/queue/contracts/job-types";
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 
 import { QUEUE_NAMES } from "../../src/queue-names";
 import { addImportJob } from "../../src/recipe-import/producer";
@@ -30,7 +29,7 @@ vi.mock("@norish/shared-server/config/server-config-loader", () => ({
 }));
 vi.mock("@norish/db", () => db);
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let queue: Queue<RecipeImportJobData>;
 
 beforeAll(async () => {

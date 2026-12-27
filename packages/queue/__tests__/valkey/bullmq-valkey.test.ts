@@ -4,11 +4,10 @@
  * worker, the queue and the shared BullMQ client close at once, instead of
  * waiting on its run loop's command or a QUIT the dead socket never answers.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { Queue } from "bullmq";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
-import { freezableProxy, startValkey } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, freezableProxy, startValkey } from "@norish/shared-server/__tests__/helpers/valkey";
 
 import { closeWorkers, createWorker } from "../../src/create-worker";
 import { QUEUE_NAMES } from "../../src/queue-names";
@@ -28,7 +27,7 @@ vi.mock("@norish/config/env-config-server", () => ({
   },
 }));
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let proxy: ReturnType<typeof freezableProxy>;
 
 beforeAll(async () => {

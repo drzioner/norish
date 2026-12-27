@@ -4,11 +4,10 @@
  * through the production connection options: a producer adds a job, and the
  * test watches what becomes of it.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { Queue } from "bullmq";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
-import { freezableProxy, startValkey } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, freezableProxy, startValkey } from "@norish/shared-server/__tests__/helpers/valkey";
 import { recordModelUse, requestSignal } from "@norish/shared-server/ai/runtime/model-use-ledger";
 import {
   getCurrentOperationId,
@@ -54,7 +53,7 @@ vi.mock("@norish/shared-server/logger", () => ({
 
 const QUEUE = QUEUE_NAMES.RECIPE_IMPORT;
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let proxy: ReturnType<typeof freezableProxy>;
 let queue: Queue;
 

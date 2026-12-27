@@ -7,7 +7,6 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import type { MockInstance } from "vitest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -15,7 +14,7 @@ import { masterKeyFingerprint } from "@norish/config/crypto";
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
 import { RepositoryTestBase } from "@norish/db/__tests__/helpers/repository-test-base";
 import { getMasterKeyFingerprint } from "@norish/db/repositories/master-key";
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 import { serverLogger } from "@norish/shared-server/logger";
 import { readKeyFile, resolveMasterKey } from "@norish/shared-server/master-key";
 import { getPublisherClient } from "@norish/shared-server/valkey/client";
@@ -88,7 +87,7 @@ describe("a Master Key rotation in env mode, over real Postgres and Valkey", () 
   const testBase = new RepositoryTestBase("master_key_env_rotation");
   const keyA = randomBytes(32);
   const keyB = randomBytes(32);
-  let container: StartedValkeyContainer;
+  let container: StartedValkey;
   let before: { userId: string; cookie: string; token: string };
   let rotation: { info: unknown[]; warn: unknown[]; fingerprint: string | null };
   let secondStart: { info: unknown[]; warn: unknown[] };

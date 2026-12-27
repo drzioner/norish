@@ -3,7 +3,6 @@
 import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import {
@@ -13,7 +12,7 @@ import {
   sweepPendingUploadsOf,
 } from "../../src/media/pending-recipe-media";
 import { closeValkeyConnections, getPublisherClient } from "../../src/valkey/client";
-import { startValkey, valkeyUrl } from "../helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "../helpers/valkey";
 
 const config = vi.hoisted(() => ({ url: "", uploads: "" }));
 
@@ -28,7 +27,7 @@ vi.mock("@norish/config/env-config-server", () => ({
   },
 }));
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 
 beforeAll(async () => {
   container = await startValkey();

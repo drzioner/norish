@@ -3,11 +3,10 @@
  * The jobs of a deleted account against a real Valkey: none is kept, waiting or retained, and one
  * running as the account goes ends quietly and is then removed, payload and all.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { Queue } from "bullmq";
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 
 import type { QueueName } from "../../src/queue-names";
 import { ACCOUNT_QUEUES, AccountGoneError } from "../../src/account-jobs";
@@ -48,7 +47,7 @@ const photos = (userId: string, recipeId = crypto.randomUUID()) => ({
   files: [{ data: "base64-photo", mimeType: "image/jpeg", filename: "soep.jpg" }],
 });
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 
 beforeAll(async () => {
   container = await startValkey();

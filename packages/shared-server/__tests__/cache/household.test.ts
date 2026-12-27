@@ -3,7 +3,6 @@
  * The household cache against a real Valkey: a fill that read the roster before a membership
  * change is never served after the change's invalidation.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
 
 import {
@@ -11,7 +10,7 @@ import {
   invalidateHouseholdCacheForUsers,
 } from "../../src/cache/household";
 import { closeValkeyConnections, getPublisherClient } from "../../src/valkey/client";
-import { startValkey, valkeyUrl } from "../helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "../helpers/valkey";
 
 const config = vi.hoisted(() => ({ url: "" }));
 const db = vi.hoisted(() => ({ getHouseholdForUser: vi.fn() }));
@@ -28,7 +27,7 @@ vi.mock("@norish/db/repositories/households", () => db);
 const OLD = { id: "old-household" };
 const NEW = { id: "new-household" };
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 
 beforeAll(async () => {
   container = await startValkey();

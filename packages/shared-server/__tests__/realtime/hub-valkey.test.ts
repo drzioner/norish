@@ -5,7 +5,6 @@
  * and nothing comes back. The heartbeat's PING arms the socket timeout, the
  * dead socket is dropped and reconnected, and a live iterable ends Lagged.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import Valkey from "ioredis";
 import superjson from "superjson";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
@@ -19,7 +18,7 @@ import {
   stopRealtimeHub,
 } from "../../src/realtime/hub";
 import { closeValkeyConnections, VALKEY_SOCKET_TIMEOUT_MS } from "../../src/valkey/client";
-import { freezableProxy, startValkey } from "../helpers/valkey";
+import { type StartedValkey, freezableProxy, startValkey } from "../helpers/valkey";
 
 const config = vi.hoisted(() => ({ url: "" }));
 
@@ -46,7 +45,7 @@ const ENVELOPE: RealtimeEventEnvelope = {
   payload: { n: 1 },
 };
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let proxy: ReturnType<typeof freezableProxy>;
 let direct: Valkey;
 

@@ -5,17 +5,16 @@
  * second one within a few seconds proves the first one ended.
  */
 import { once } from "node:events";
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { Worker } from "bullmq";
 import Valkey from "ioredis";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 
 import { baseWorkerOptions } from "../../src/config";
 import { getBullConnectionOptions } from "../../src/valkey/bullmq";
 
-let valkey: StartedValkeyContainer;
+let valkey: StartedValkey;
 
 beforeAll(async () => {
   valkey = await startValkey();

@@ -4,13 +4,12 @@
  * recording what it syncs: a burst of edits to one planned item is one sync,
  * an edit during a running sync is synced right after it, and no edit is lost.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import type { Job } from "bullmq";
 import { Queue } from "bullmq";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 
 import type { CaldavSyncJobData } from "@norish/queue/contracts/job-types";
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 
 import { addCaldavSyncJob, isCaldavSyncPending } from "../../src/caldav-sync/producer";
 import { closeWorkers, createWorker } from "../../src/create-worker";
@@ -31,7 +30,7 @@ vi.mock("@norish/config/env-config-server", () => ({
   },
 }));
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let queue: Queue<CaldavSyncJobData>;
 /** What the worker synced, in order: item and title. */
 let synced: string[] = [];

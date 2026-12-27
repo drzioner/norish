@@ -8,7 +8,6 @@ import { randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SERVER_CONFIG } from "@norish/config/env-config-server";
@@ -16,7 +15,7 @@ import { createTestRecipe, getTestDb } from "@norish/db/__tests__/helpers/db-tes
 import { RepositoryTestBase } from "@norish/db/__tests__/helpers/repository-test-base";
 import { createShareLink, getActiveShareLinkByToken } from "@norish/db/repositories/share-links";
 import * as schema from "@norish/db/schema";
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 import { serverLogger } from "@norish/shared-server/logger";
 import { readKeyFile, resolveMasterKey, writeKeyFile } from "@norish/shared-server/master-key";
 import { getPublisherClient } from "@norish/shared-server/valkey/client";
@@ -65,7 +64,7 @@ describe("a Master Key rotation at boot, over real Postgres and Valkey", () => {
   const testBase = new RepositoryTestBase("master_key_rotation_boot");
   const keyA = randomBytes(32);
   const keyB = randomBytes(32);
-  let container: StartedValkeyContainer;
+  let container: StartedValkey;
   let before: { userId: string; cookie: string; apiKey: string; shareToken: string };
   let after: AuthModule;
   // The keys Valkey held just before the second boot, and after it.

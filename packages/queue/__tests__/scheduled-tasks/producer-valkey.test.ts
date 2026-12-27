@@ -5,18 +5,17 @@
  * registration again on every restart, so it must not pile schedules up, nor
  * catalogue asks.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { Queue, Worker } from "bullmq";
 import { afterAll, beforeAll, expect, it } from "vitest";
 
-import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 
 import type { ScheduledTaskJobData } from "../../src/scheduled-tasks/tasks";
 import { initializeScheduledJobs } from "../../src/scheduled-tasks/producer";
 import { SCHEDULED_TASKS } from "../../src/scheduled-tasks/tasks";
 import { getBullConnectionOptions } from "../../src/valkey/bullmq";
 
-let valkey: StartedValkeyContainer;
+let valkey: StartedValkey;
 let queue: Queue<ScheduledTaskJobData>;
 
 beforeAll(async () => {

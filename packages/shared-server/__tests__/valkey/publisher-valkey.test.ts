@@ -6,12 +6,11 @@
  * ever, and no extra connection is left behind. The outage is a proxy in
  * front of Valkey that drops every connection and refuses new ones.
  */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import Valkey from "ioredis";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { closeValkeyConnections, getPublisherClient } from "../../src/valkey/client";
-import { freezableProxy, startValkey } from "../helpers/valkey";
+import { type StartedValkey, freezableProxy, startValkey } from "../helpers/valkey";
 
 const config = vi.hoisted(() => ({ url: "" }));
 
@@ -23,7 +22,7 @@ vi.mock("@norish/config/env-config-server", () => ({
   },
 }));
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let proxy: ReturnType<typeof freezableProxy>;
 
 beforeAll(async () => {

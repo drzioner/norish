@@ -1,6 +1,8 @@
+import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { readFileSync } from "node:fs";
 import { connect, createServer } from "node:net";
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
+import type { ChildProcess } from "node:child_process";
 import type { AddressInfo, Socket } from "node:net";
 import { ValkeyContainer } from "@testcontainers/valkey";
 import { GenericContainer, Wait } from "testcontainers";
@@ -30,15 +32,113 @@ function composeValkeyImage(): string {
  */
 export const CONTAINER_START_TIMEOUT_MS = 180_000;
 
-export function startValkey() {
+/**
+ * Without Docker, set NORISH_TEST_VALKEY_BIN to a valkey-server binary. Each start
+ * then runs its own process on a free loopback port, so files stay as isolated as
+ * the containers they replace. Docker stays the default when the variable is unset.
+ */
+const LOCAL_VALKEY_BIN = process.env.NORISH_TEST_VALKEY_BIN;
+const LOCAL_VALKEY_START_TIMEOUT_MS = 20_000;
+
+/** What a started Valkey offers the tests, whether it is a container or a local process. */
+export interface StartedValkey {
+  getHost(): string;
+  getPort(): number;
+  getConnectionUrl(): string;
+  stop(): Promise<unknown>;
+}
+
+export function startValkey(): Promise<StartedValkey> {
+  if (LOCAL_VALKEY_BIN) return startLocalValkey(LOCAL_VALKEY_BIN);
+
   return new ValkeyContainer(VALKEY_IMAGE).withStartupTimeout(CONTAINER_START_TIMEOUT_MS).start();
+}
+
+async function startLocalValkey(binary: string): Promise<StartedValkey> {
+  const port = await freeLoopbackPort();
+  const child = spawn(
+    binary,
+    ["--port", String(port), "--bind", "127.0.0.1", "--save", "", "--appendonly", "no"],
+    { stdio: "ignore" }
+  );
+  const spawnFailed = new Promise<never>((_, reject) => child.once("error", reject));
+
+  await Promise.race([waitUntilAccepting(port, LOCAL_VALKEY_START_TIMEOUT_MS), spawnFailed]);
+
+  return {
+    getHost: () => "127.0.0.1",
+    getPort: () => port,
+    getConnectionUrl: () => `redis://127.0.0.1:${port}`,
+    stop: () => stopProcess(child),
+  };
+}
+
+function freeLoopbackPort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const probe = createServer();
+
+    probe.once("error", reject);
+    probe.listen(0, "127.0.0.1", () => {
+      const { port } = probe.address() as AddressInfo;
+
+      probe.close(() => resolve(port));
+    });
+  });
+}
+
+async function waitUntilAccepting(port: number, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+
+  while (Date.now() < deadline) {
+    if (await acceptsConnections(port)) return;
+
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+
+  throw new Error(`valkey-server did not accept connections on 127.0.0.1:${port}`);
+}
+
+function acceptsConnections(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = connect(port, "127.0.0.1");
+
+    socket.once("connect", () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once("error", () => {
+      socket.destroy();
+      resolve(false);
+    });
+  });
+}
+
+async function stopProcess(child: ChildProcess): Promise<void> {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+
+  const exited = once(child, "exit");
+
+  child.kill("SIGTERM");
+  await exited;
 }
 
 /** The Redis image 0.25 shipped, which an install may keep: code with Lua runs on both. */
 export const REDIS_IMAGE = "redis:8.10.1";
 
-/** Starts a Valkey or Redis image with its own command, and resolves to its URL. */
+/**
+ * Starts a Valkey or Redis image with its own command, and resolves to its URL.
+ * In local mode the image is not used: NORISH_TEST_VALKEY_BIN answers instead.
+ */
 export async function startServer(image: string) {
+  if (LOCAL_VALKEY_BIN) {
+    const local = await startLocalValkey(LOCAL_VALKEY_BIN);
+
+    return {
+      url: local.getConnectionUrl().replace(/^redis:/, "valkey:"),
+      stop: () => local.stop(),
+    };
+  }
+
   const container = await new GenericContainer(image)
     .withExposedPorts(6379)
     .withWaitStrategy(Wait.forLogMessage("Ready to accept connections"))
@@ -51,8 +151,8 @@ export async function startServer(image: string) {
   };
 }
 
-/** The container's URL as VALKEY_URL takes it: testcontainers hands out redis://. */
-export function valkeyUrl(container: StartedValkeyContainer): string {
+/** The server's URL as VALKEY_URL takes it: testcontainers hands out redis://. */
+export function valkeyUrl(container: StartedValkey): string {
   return container.getConnectionUrl().replace(/^redis:/, "valkey:");
 }
 

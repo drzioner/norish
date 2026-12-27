@@ -7,15 +7,14 @@
  * encrypted-email adapter runs as shipped.
  */
 import { randomBytes } from "node:crypto";
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
-import { ValkeyContainer } from "@testcontainers/valkey";
 import { splitSetCookieHeader } from "better-auth/cookies";
 import Valkey from "ioredis";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { StartedValkey } from "@norish/shared-server/__tests__/helpers/valkey";
 import { authSecret, initMasterKey } from "@norish/config/crypto";
 import { openBase64MasterKey } from "@norish/config/testing";
-import { VALKEY_IMAGE, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
+import { startValkey, valkeyUrl } from "@norish/shared-server/__tests__/helpers/valkey";
 import { getValkeyConnectionOptions } from "@norish/shared-server/valkey/client";
 import { DEMO_REFUSAL } from "@norish/shared/contracts/demo";
 
@@ -106,7 +105,7 @@ vi.mock("@norish/shared-server/valkey/client", async (importOriginal) => ({
 const AUTH_URL = "http://localhost:3000";
 const CALLBACK = `${AUTH_URL}/api/auth/callback/oidc`;
 const idp = createIdentityProvider();
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 let valkey: Valkey;
 let issuer: string;
 
@@ -251,7 +250,7 @@ beforeAll(async () => {
   vi.stubEnv("AUTH_URL", AUTH_URL);
   vi.stubEnv("AUTH_RATE_LIMIT_ENABLED", "true");
   vi.stubEnv("TRUSTED_PROXIES", "10.0.0.0/24");
-  container = await new ValkeyContainer(VALKEY_IMAGE).start();
+  container = await startValkey();
   valkey = new Valkey(getValkeyConnectionOptions(valkeyUrl(container)));
   client.valkey = valkey;
   issuer = await idp.start();

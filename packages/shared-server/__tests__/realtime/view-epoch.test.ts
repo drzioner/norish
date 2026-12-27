@@ -1,11 +1,10 @@
 // @vitest-environment node
 /** The View Epoch against a real Valkey: no epoch read before a change or a lost key comes back. */
-import type { StartedValkeyContainer } from "@testcontainers/valkey";
 import { afterAll, beforeAll, expect, it, vi } from "vitest";
 
 import { bumpViewEpoch, readViewEpoch } from "../../src/realtime/resume";
 import { closeValkeyConnections, getPublisherClient } from "../../src/valkey/client";
-import { startValkey, valkeyUrl } from "../helpers/valkey";
+import { type StartedValkey, startValkey, valkeyUrl } from "../helpers/valkey";
 
 const config = vi.hoisted(() => ({ url: "" }));
 
@@ -17,7 +16,7 @@ vi.mock("@norish/config/env-config-server", () => ({
   },
 }));
 
-let container: StartedValkeyContainer;
+let container: StartedValkey;
 
 beforeAll(async () => {
   container = await startValkey();
