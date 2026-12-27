@@ -19,7 +19,7 @@ function findOnPath(name: string): string | undefined {
   return (process.env.PATH ?? "")
     .split(path.delimiter)
     .filter(Boolean)
-    .map((directory) => path.join(directory, name))
+    .map((directory: string) => path.join(directory, name))
     .find(isExecutableFile);
 }
 
