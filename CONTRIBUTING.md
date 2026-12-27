@@ -47,6 +47,27 @@ That starts PostgreSQL, Valkey, and Obscura, the browser that renders pages for
 URL imports, so nothing has to be launched by hand. `pnpm run docker:down`
 stops them again.
 
+#### Running the tests without Docker
+
+The suites normally start their own PostgreSQL and Valkey containers. On a machine
+without Docker access, point them at servers you run yourself instead:
+
+- `NORISH_TEST_POSTGRES_URL`: a `postgresql://` URL whose role can create and drop
+  databases. Each test file gets its own database on that server.
+- `NORISH_TEST_VALKEY_BIN`: the path to a `valkey-server` binary. Each start runs a
+  separate process on a free loopback port, so test files stay isolated.
+
+Both variables are unset by default, and the container path is unchanged. For example:
+
+```bash
+NORISH_TEST_POSTGRES_URL='postgresql://test:test@127.0.0.1:5432/test' \
+NORISH_TEST_VALKEY_BIN=/path/to/valkey-server \
+pnpm exec turbo run test --continue --force
+```
+
+`--force` skips Turbo's cache, so the run really executes. Use `--continue` to see every
+package's result, not only the first failure.
+
 ### 5. Run Development Server
 
 ```bash
