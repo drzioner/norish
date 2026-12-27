@@ -81,6 +81,15 @@
   }
 }
 
+/* A 44px minimum for an element marked data-touch-target, on touch screens only. An attribute
+   rather than a class: a component that merges its own classes (a Dropdown trigger) can drop one. */
+@media (pointer: coarse) {
+  [data-touch-target] {
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+}
+
 @utility fade-in {
   animation: fade-in var(--duration, 300ms) ease-in;
 }
