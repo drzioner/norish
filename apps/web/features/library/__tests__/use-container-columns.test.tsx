@@ -1,5 +1,5 @@
 import { useContainerColumns } from "@/features/library/hooks/use-container-columns";
-import { act } from "@testing-library/react";
+import { act, render } from "@testing-library/react";
 import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -49,5 +49,25 @@ describe("useContainerColumns in the first frame", () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     expect(container.textContent).toBe("4 columns");
     container.remove();
+  });
+});
+
+describe("useContainerColumns by window width", () => {
+  it.each([
+    [320, 2],
+    [390, 2],
+    [639, 2],
+    [640, 3],
+    [768, 3],
+    [820, 3],
+    [1023, 3],
+    [1024, 4],
+    [1280, 4],
+  ])("lays out a %ipx window in %i columns", (width, columns) => {
+    setViewportWidth(width);
+
+    const { container } = render(<Columns />);
+
+    expect(container.textContent).toBe(`${columns} columns`);
   });
 });
