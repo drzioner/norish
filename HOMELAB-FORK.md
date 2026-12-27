@@ -15,6 +15,9 @@ Base: `v0.28.0-beta` (`218b597c0`), la misma versión que la imagen oficial fija
 | `eb2945c6e` | Lectura visual de fotogramas: ingredientes y pasos que se ven en pantalla, que el audio no dice | Propia; resuelve el problema de upstream #790 |
 | `48b2512c2` | Etiquetas del prompt de lectura visual en el admin (los 19 idiomas) | Propia |
 | `fbccf71cd` | El prompt visual incluye grasas como la mantequilla aunque aparezcan pequeñas (el prompt por defecto; el admin ya tiene el mismo texto) | Propia |
+| `802f1144d` | Biblioteca con 2, 3 o 4 columnas según el ancho (móvil, tableta, escritorio), con test de límites | Propia |
+| `a760334c7` | Textos de 10 u 11 px pasan a 12 px | Propia |
+| `c3f2d1d01` | Controles táctiles de 44 px solo en pantallas táctiles (`pointer-coarse:`) | Propia |
 
 Se retira cada commit cuando upstream lo fusione en una versión nueva.
 
@@ -37,7 +40,7 @@ Si la lectura falla, la importación sigue con la transcripción y la descripci�
 - `pnpm typecheck`: sin errores.
 - `pnpm lint`: sin errores.
 
-## Imagen sin shell ni gestor de paquetes (rama `homelab/distroless-runtime`)
+## Imagen sin shell ni gestor de paquetes (rama `build/homelab-fork`, antes `homelab/distroless-runtime`)
 
 Regla `IMG-01` de `~/.agents/standards/code/container-images.md`. La etapa final es `FROM scratch`:
 
@@ -71,7 +74,7 @@ Consecuencias:
 Construir, probar aislada y desplegar (propietario): `~/scratch/owner/norish.sh`.
 
 **Revertir:** en `~/homelab/norish/.env`, volver a poner en `NORISH_IMAGE=` el ID anterior (la imagen de
-`homelab/optimized-0.28.0`) y `docker compose up -d --no-deps app`. La imagen anterior arranca como `root`
+`build/homelab-fork`, antes `homelab/optimized-0.28.0`) y `docker compose up -d --no-deps app`. La imagen anterior arranca como `root`
 con su entrypoint y usa los `cap_add` que siguen en el compose: no quitarlos mientras sea la vuelta atrás.
 
 ## Construir la imagen (en dr-server, una sola vez y de noche)
