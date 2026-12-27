@@ -92,7 +92,7 @@ export default function TodayMealSlotCard({
               {title}
             </Card.Title>
             {subtitle ? (
-              <Card.Description className="w-full min-w-0 truncate text-left text-[10px] leading-3">
+              <Card.Description className="w-full min-w-0 truncate text-left text-xs">
                 {subtitle}
               </Card.Description>
             ) : null}

@@ -177,7 +177,7 @@ function CookbookCardComponent({
     </div>
   );
 
-  const listChipClassName = "rounded-full px-2 text-[11px]";
+  const listChipClassName = "rounded-full px-2 text-xs";
 
   const metadataChips = (
     <div

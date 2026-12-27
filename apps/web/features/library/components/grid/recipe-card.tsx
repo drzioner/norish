@@ -360,7 +360,7 @@ function RecipeCardComponent({
         return (
           <Chip
             key={tag.toLowerCase()}
-            className={`max-w-[8rem] min-w-0 rounded-full px-2 text-[11px] ${isAllergen ? "" : "dark:bg-surface-tertiary"}`}
+            className={`max-w-[8rem] min-w-0 rounded-full px-2 text-xs ${isAllergen ? "" : "dark:bg-surface-tertiary"}`}
             color={isAllergen ? "warning" : undefined}
             size="sm"
             variant={isAllergen ? "primary" : "tertiary"}
@@ -374,7 +374,7 @@ function RecipeCardComponent({
         <Tooltip delay={0}>
           <Tooltip.Trigger aria-label={tagNames.join(", ")} onClick={stopParentActivation}>
             <Chip
-              className={`shrink-0 rounded-full px-2 text-[11px] ${hiddenAllergenCount > 0 ? "" : "dark:bg-surface-tertiary"}`}
+              className={`shrink-0 rounded-full px-2 text-xs ${hiddenAllergenCount > 0 ? "" : "dark:bg-surface-tertiary"}`}
               color={hiddenAllergenCount > 0 ? "warning" : undefined}
               size="sm"
               variant={hiddenAllergenCount > 0 ? "primary" : "tertiary"}

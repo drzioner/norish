@@ -19,7 +19,7 @@ export function CardFact({
 }) {
   return (
     <Chip
-      className="dark:bg-surface-tertiary shrink-0 gap-1 rounded-full px-1.5 text-[11px] tabular-nums sm:px-2"
+      className="dark:bg-surface-tertiary shrink-0 gap-1 rounded-full px-1.5 text-xs tabular-nums sm:px-2"
       size="sm"
       variant="tertiary"
     >

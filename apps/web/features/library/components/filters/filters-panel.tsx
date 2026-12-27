@@ -291,7 +291,7 @@ function FiltersContent({ onOpenChange }: Omit<FiltersPanelProps, "open">) {
                   <ChipButton
                     key={household.id}
                     aria-pressed={active}
-                    className="h-7 cursor-pointer px-2 text-[11px]"
+                    className="h-7 cursor-pointer px-2 text-xs"
                     color={active ? "accent" : "default"}
                     variant={active ? "primary" : "tertiary"}
                     onClick={() => toggleFrom(household.id)}
@@ -314,7 +314,7 @@ function FiltersContent({ onOpenChange }: Omit<FiltersPanelProps, "open">) {
                 <ChipButton
                   key={category}
                   aria-pressed={active}
-                  className="h-7 cursor-pointer px-2 text-[11px]"
+                  className="h-7 cursor-pointer px-2 text-xs"
                   color={active ? "accent" : "default"}
                   variant={active ? "primary" : "tertiary"}
                   onClick={() => toggleCategory(category)}
@@ -350,7 +350,7 @@ function FiltersContent({ onOpenChange }: Omit<FiltersPanelProps, "open">) {
                     <ChipButton
                       key={tag}
                       aria-pressed={active}
-                      className="h-7 cursor-pointer px-2 text-[11px]"
+                      className="h-7 cursor-pointer px-2 text-xs"
                       color={active ? "accent" : "default"}
                       variant={active ? "primary" : "tertiary"}
                       onClick={() => toggleTag(tag)}
