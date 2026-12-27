@@ -32,9 +32,12 @@ export const cssButtonPillDanger =
   "rounded-full text-danger data-[hovered=true]:bg-danger/10 data-[pressed=true]:bg-danger/15";
 
 // A page header's controls share one height (28px, 32px from `sm`); a switch's
-// tab is that height less the list's 2px rim.
-export const cssHeaderControl = "h-7 min-w-7 text-xs sm:h-8 sm:min-w-8 sm:text-sm";
-export const cssHeaderIconControl = "size-7 min-w-7 sm:size-8 sm:min-w-8";
+// tab is that height less the list's 2px rim. On a touch screen the controls,
+// but not the tabs, grow to a 44px target.
+export const cssHeaderControl =
+  "h-7 min-w-7 text-xs sm:h-8 sm:min-w-8 sm:text-sm pointer-coarse:h-11 pointer-coarse:min-w-11";
+export const cssHeaderIconControl =
+  "size-7 min-w-7 sm:size-8 sm:min-w-8 pointer-coarse:size-11 pointer-coarse:min-w-11";
 // Equal columns as wide as the longest label, so a long translation grows the switch.
 export const cssHeaderTabList = "grid auto-cols-fr grid-flow-col p-0.5";
 export const cssHeaderTab = "h-6 px-2 text-xs sm:h-7 sm:min-w-16 sm:px-2.5";

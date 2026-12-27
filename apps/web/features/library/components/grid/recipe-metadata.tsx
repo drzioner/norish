@@ -25,6 +25,7 @@ export default function RecipeMetadata({
           <HeartButton
             hideWhenNotFavorite
             showBackground
+            className="pointer-coarse:size-11 pointer-coarse:min-w-11"
             isFavorite={isFavorite}
             size="md"
             onToggle={onToggleFavorite}
@@ -38,7 +39,7 @@ export default function RecipeMetadata({
           <Button
             isIconOnly
             aria-label={t("recipeOptions")}
-            className="bg-surface text-foreground hidden h-6 w-6 min-w-0 p-0 shadow-md md:flex"
+            className="bg-surface text-foreground hidden h-6 w-6 min-w-0 p-0 shadow-md md:flex pointer-coarse:h-11 pointer-coarse:w-11"
             size="sm"
             variant="tertiary"
             onPress={onOptionsPress}

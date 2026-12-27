@@ -55,7 +55,7 @@ export function GroceriesHeader({ view }: { view: GroceriesView }) {
       <div className="flex shrink-0 items-center gap-2">
         {/* On a phone the gear's room stays in the Pantry too, so both views
             wrap alike and the switch never jumps a row. */}
-        <div className="flex justify-end max-sm:min-h-7 max-sm:min-w-7 sm:max-md:min-h-8 sm:max-md:min-w-8">
+        <div className="flex justify-end max-sm:min-h-7 max-sm:min-w-7 sm:max-md:min-h-8 sm:max-md:min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11">
           <AnimatePresence initial={false}>
             {view === "list" ? (
               <motion.div

@@ -275,7 +275,7 @@ function RecipeCardComponent({
         <Button
           isIconOnly
           aria-label={t("recipeOptions")}
-          className="text-muted hover:text-foreground h-8 w-8 min-w-0 shrink-0 rounded-full p-0"
+          className="text-muted hover:text-foreground h-8 w-8 min-w-0 shrink-0 rounded-full p-0 pointer-coarse:h-11 pointer-coarse:w-11"
           size="sm"
           type="button"
           variant="ghost"
@@ -454,6 +454,7 @@ function RecipeCardComponent({
                       <HeartButton
                         hideWhenNotFavorite
                         showBackground
+                        className="pointer-coarse:size-11 pointer-coarse:min-w-11"
                         isFavorite={recipeIsFavorite}
                         size="sm"
                         onToggle={handleToggleFavorite}
@@ -463,7 +464,7 @@ function RecipeCardComponent({
                 </DoubleTapContainer>
               </div>
 
-              <Card.Content className="relative flex h-full min-w-0 flex-1 flex-col justify-center py-3 pr-4 pl-4 md:pr-12">
+              <Card.Content className="relative flex h-full min-w-0 flex-1 flex-col justify-center py-3 pr-4 pl-4 md:pr-12 md:pointer-coarse:pr-14">
                 <div className="flex min-w-0 items-start">
                   <div className="min-w-0 flex-1">
                     <h3
