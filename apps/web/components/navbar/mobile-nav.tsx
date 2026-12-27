@@ -32,7 +32,7 @@ const barSurfaceClassName =
   "bg-chrome border-chrome-border rounded-full border shadow-[0_8px_28px_-10px_rgba(0,0,0,0.3)]";
 
 // A pill rather than a circle, the same size as the one sliding behind the active tab.
-const tabClassName = "flex items-center justify-center rounded-full px-5 py-2.5";
+const tabClassName = "flex items-center justify-center rounded-full px-5 py-2.5 pointer-coarse:min-h-11";
 const idleTabClassName = "text-chrome-muted hover:text-chrome-foreground hover:bg-chrome-hover";
 
 export const MobileNav = () => {
@@ -108,7 +108,7 @@ export const MobileNav = () => {
                   translate: `${Math.max(activeTab, 0) * 100}% 0`,
                 }}
               >
-                <span className="bg-accent h-10 w-15 rounded-full" />
+                <span className="bg-accent h-10 w-15 rounded-full pointer-coarse:h-11" />
               </span>
               <ul
                 className="relative grid w-full items-center justify-items-center"
