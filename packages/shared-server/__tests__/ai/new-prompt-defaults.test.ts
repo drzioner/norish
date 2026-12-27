@@ -97,6 +97,7 @@ describe("loadDefaultPrompts", () => {
         "recipeExtraction",
         "recipeProvenance",
         "unitConversion",
+        "videoVisualReading",
       ].sort()
     );
 
