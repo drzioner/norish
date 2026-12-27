@@ -82,6 +82,7 @@ export const DesktopDayCard = memo(function DesktopDayCard({
                 isIconOnly
                 aria-label={t("addItem")}
                 className="bg-surface-secondary text-muted hover:text-accent h-8 min-w-8 rounded-full shadow-sm transition-transform active:scale-95"
+                data-touch-target
                 size="sm"
                 variant="tertiary"
               >

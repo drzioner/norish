@@ -76,6 +76,7 @@ export const TimelineDaySection = memo(function TimelineDaySection({
                 isIconOnly
                 aria-label={t("addItem")}
                 className={`${inPanel ? "bg-surface" : "bg-surface-secondary"} text-muted hover:text-accent h-8 min-w-8 rounded-full shadow-sm transition-transform active:scale-95`}
+                data-touch-target
                 size="sm"
                 variant="tertiary"
               >

@@ -47,7 +47,7 @@ export const Navbar = () => {
               <NavTabLink
                 data-brand-logo
                 aria-label="Go to home"
-                className="flex items-center"
+                className="flex items-center pointer-coarse:min-h-11"
                 href="/"
                 pathname={pathname}
                 onClick={(e) => {
@@ -69,7 +69,7 @@ export const Navbar = () => {
               {siteConfig.navItems.map((item, position) => (
                 <li key={item.href}>
                   <NavTabLink
-                    className={`hover:text-accent rounded-md px-3 py-1.5 font-medium transition-colors ${
+                    className={`hover:text-accent rounded-md px-3 py-1.5 font-medium transition-colors pointer-coarse:flex pointer-coarse:min-h-11 pointer-coarse:items-center ${
                       position === activeTab ? "text-accent font-semibold" : "text-foreground/80"
                     }`}
                     href={item.href}

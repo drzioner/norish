@@ -43,7 +43,7 @@ export default function AddGroceryButton() {
       transition={floatingDock.transition}
     >
       <Button
-        className={`shadow-xl ${floatingDock.pillClassName} ${cssFloatingDockPill}`}
+        className={`shadow-xl ${floatingDock.pillClassName} ${cssFloatingDockPill} pointer-coarse:min-h-11`}
         variant="primary"
         onPress={() => setAddGroceryPanelOpen(true)}
       >
