@@ -1074,6 +1074,11 @@
                           "null"
                         ]
                       },
+                      "dishIndex": {
+                        "type": "integer",
+                        "minimum": -2147483648,
+                        "maximum": 2147483647
+                      },
                       "servings": {
                         "type": "integer",
                         "minimum": -2147483648,
@@ -2909,6 +2914,11 @@
                       "string",
                       "null"
                     ]
+                  },
+                  "dishIndex": {
+                    "type": "integer",
+                    "minimum": -2147483648,
+                    "maximum": 2147483647
                   },
                   "servings": {
                     "type": "integer",
