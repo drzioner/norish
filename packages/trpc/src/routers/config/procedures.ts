@@ -16,6 +16,7 @@ import {
   isTimersEnabled,
 } from "@norish/shared-server/config/server-config-loader";
 import { embeddedParserState } from "@norish/shared-server/embedded-parser";
+import { getLatestReleaseVersion } from "@norish/shared-server/latest-release";
 import { trpcLogger as log } from "@norish/shared-server/logger";
 import { getValkeyHealth } from "@norish/shared-server/valkey/client";
 import { BUILT_IN_ALIASES } from "@norish/shared/lib/category-matcher";
@@ -185,6 +186,11 @@ const authProviders = publicProcedure.query(async () => {
   return { providers, registrationEnabled, passwordAuthEnabled, demoMode: SERVER_CONFIG.DEMO_MODE };
 });
 
+/** The newest release tag the server could read, or null when it could not. */
+const latestVersion = authedProcedure.query(async () => ({
+  version: await getLatestReleaseVersion(),
+}));
+
 /**
  * Whether to restart Norish: only what a restart can fix. Norish runs the
  * parser itself, so a running parser that hangs fails it; Postgres and Valkey do not, since
@@ -287,6 +293,7 @@ export const configProcedures = router({
   timersEnabled,
   timerKeywords,
   authProviders,
+  latestVersion,
   health,
   healthLive,
   healthReady,

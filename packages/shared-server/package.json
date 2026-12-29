@@ -8,6 +8,7 @@
     "./cache/household": "./src/cache/household.ts",
     "./config/server-config-loader": "./src/config/server-config-loader.ts",
     "./embedded-parser": "./src/embedded-parser.ts",
+    "./latest-release": "./src/latest-release.ts",
     "./media/ffmpeg": "./src/media/ffmpeg.ts",
     "./media/storage": "./src/media/storage.ts",
     "./media/pending-recipe-media": "./src/media/pending-recipe-media.ts",

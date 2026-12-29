@@ -2,38 +2,15 @@ import { useQuery } from "@tanstack/react-query";
 
 import { isUpdateAvailable } from "@norish/shared/lib/version";
 
-const GITHUB_TAGS_URL = "https://api.github.com/repos/norish-recipes/norish/tags";
+import { useTRPC } from "../trpc";
 
-/** A GitHub read, not a tRPC one: no generated key exists for it. */
-const LATEST_VERSION_KEY = ["version", "latest"] as const;
-
-async function fetchLatestVersion(): Promise<string | null> {
-  try {
-    const response = await fetch(GITHUB_TAGS_URL, {
-      headers: {
-        Accept: "application/vnd.github+json",
-      },
-    });
-
-    if (!response.ok) return null;
-
-    const tags = (await response.json()) as Array<{ name: string }>;
-
-    if (tags.length === 0) return null;
-
-    return tags[0]!.name.replace(/^v/, "");
-  } catch {
-    return null;
-  }
-}
-
-/** The app's version against the newest release tag. */
+/** The app's version against the newest release tag, which the server reads. */
 export function useVersionQuery(currentVersion: string) {
+  const trpc = useTRPC();
   const { data: latestVersion, isLoading } = useQuery({
-    queryKey: LATEST_VERSION_KEY,
-    queryFn: fetchLatestVersion,
+    ...trpc.config.latestVersion.queryOptions(),
+    select: (result) => result.version,
     staleTime: 60 * 60 * 1000,
-    gcTime: 60 * 60 * 1000,
     retry: false,
   });
 
